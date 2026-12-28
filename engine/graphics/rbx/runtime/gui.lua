@@ -1787,6 +1787,19 @@ function RBX._rebind_surface_gui(instance,old_parent,new_parent,adornee,has_over
         if not billboard then core:_mark_runtime_part_face_textures_dirty(target)end
     end
     rawset(gui,'_surface_gui_part_owner',target)
+    -- The face change above already refreshes a retained carrier's chunk.
+    -- For removal, drop its published GUI entry without rebuilding the map.
+    if not billboard and not target and old_part and old_part._retained_dynamic_geometry
+        and core._parts_dirty_mode ~= 'full' then
+        for index, entry in ipairs(core._surface_gui_entries or {}) do
+            if entry.surface_gui == gui and entry.part == old_part then
+                table.remove(core._surface_gui_entries, index)
+                core.surface_gui_count = math.max(0, (core.surface_gui_count or 0) - 1)
+                core._surface_gui_fast_signature = nil
+                return true
+            end
+        end
+    end
     -- existing runtime GUI enumeration is rebuilt at this rare membership
     -- boundary, steady content writes continue to invalidate only the canvas
     mark_parts_dirty(core)
