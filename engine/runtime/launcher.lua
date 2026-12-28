@@ -414,7 +414,11 @@ local function configure_runtime(project, load_descriptor)
                 if love.draw then love.draw() end
                 love.graphics.present()
             end
-            if love.timer and love.timer.getTime() - frame_started < MIN_YIELDING_FRAME_SECONDS then
+            -- A fixed sleep dominates short frames when the player explicitly
+            -- disables both frame limits. Keep yielding for inactive windows.
+            if love.timer and love.timer.getTime() - frame_started < MIN_YIELDING_FRAME_SECONDS
+                and (not love.graphics or not love.graphics.isActive()
+                    or program.min_dt > 0 or love.window.getVSync() ~= 0) then
                 love.timer.sleep(0.001)
             end
         end

@@ -43,8 +43,9 @@ local function key_in_cell_range(k, ax, ay, az, bx, by, bz)
     return x >= ax and x <= bx and y >= ay and y <= by and z >= az and z <= bz
 end
 
+-- parenthesized so it is no tail call, see vector3_build in scene.lua
 local function fl(v)
-    return math.floor(v / CELL)
+    return (math.floor(v / CELL))
 end
 
 -- Numeric packed keys are one-to-one only in this inclusive digit range
@@ -79,12 +80,12 @@ local function radius_bound(view, hx, hy, hz)
     if kind == "cylinder" then
         -- Finite cylinder along X, circular section in Y/Z
         local r = math.min(hy, hz)
-        return math.sqrt(hx * hx + r * r)
+        return (math.sqrt(hx * hx + r * r))
     end
     if kind == "ball" then return max3(hx, hy, hz) end
     -- Boxes and convex parts fit their corner circumradius at every member/body
     -- rotation. max(half-extents) under-covered rotating compound corners
-    return math.sqrt(hx * hx + hy * hy + hz * hz)
+    return (math.sqrt(hx * hx + hy * hy + hz * hz))
 end
 
 -- aabb builders

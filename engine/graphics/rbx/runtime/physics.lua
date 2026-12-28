@@ -5,7 +5,6 @@
 local Physics = {}
 
 -- undrawn frame would leak records
-local DEBUG_RECORD_CAP = 8192
 
 local World = runtime_require("physics/world.lua")
 local Assembly = runtime_require("physics/assembly.lua")
@@ -1629,32 +1628,12 @@ function Physics.install(RBX, deps)
         opts = opts or {}
         local world = query_world_and_extras(self, opts)
         opts.collision_groups = world and world.collision_groups
-        local hit = Queries.raycast(world, ox, oy, oz, dx, dy, dz, opts)
-        -- cap so an undrawn frame cant leak the buffer
-        if world and self._physics_debug_enabled and self:_physics_debug_enabled() then
-            local rec = self._debug_raycasts or {}
-            self._debug_raycasts = rec
-            if #rec < DEBUG_RECORD_CAP then
-                if hit then
-                    rec[#rec + 1] = { ox = ox, oy = oy, oz = oz, hx = hit.px, hy = hit.py, hz = hit.pz, hit = true }
-                else
-                    rec[#rec + 1] = { ox = ox, oy = oy, oz = oz, hx = ox + dx, hy = oy + dy, hz = oz + dz, hit = false }
-                end
-            end
-        end
-        return hit
+        return Queries.raycast(world, ox, oy, oz, dx, dy, dz, opts)
     end
 
     function RBX:_physics_region_parts(minx, miny, minz, maxx, maxy, maxz, opts, out)
         opts = opts or {}
         local world = query_world_and_extras(self, opts)
-        if world and self._physics_debug_enabled and self:_physics_debug_enabled() then
-            local rec = self._debug_regions or {}
-            self._debug_regions = rec
-            if #rec < DEBUG_RECORD_CAP then
-                rec[#rec + 1] = { minx = minx, miny = miny, minz = minz, maxx = maxx, maxy = maxy, maxz = maxz }
-            end
-        end
         return Queries.region(world, minx, miny, minz, maxx, maxy, maxz, opts, out)
     end
 

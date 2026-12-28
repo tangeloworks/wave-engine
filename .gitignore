@@ -21,5 +21,6 @@ compiled_scene_cache/
 
 # Optional local content kept out of the repository
 /projects/*/assets/audio/
-/projects/showcase2d/assets/splash/
+/projects/showcase2d
+/projects/showcase3d
 /engine/assets/fonts/NotoSansJP-Regular.otf

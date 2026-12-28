@@ -143,8 +143,7 @@ local function axis_angular_inv_mass(ux, uy, uz, sxx, syy, szz, sxy, sxz, syz)
     return k > 1e-12 and (1 / k) or 0
 end
 
--- rel velocity b minus a at the contact, dotted with axis
-local function rel_vel_along(c, ux, uy, uz)
+local function contact_velocity(c)
     local a, b = c.ba, c.bb
     -- vela = va + wa x ra, velb = vb + wb x rb
     local vax = a.vx + (a.wy * c.raz - a.wz * c.ray)
@@ -153,9 +152,12 @@ local function rel_vel_along(c, ux, uy, uz)
     local vbx = b.vx + (b.wy * c.rbz - b.wz * c.rby)
     local vby = b.vy + (b.wz * c.rbx - b.wx * c.rbz)
     local vbz = b.vz + (b.wx * c.rby - b.wy * c.rbx)
-    return (vbx - vax + (c.surface_x or 0)) * ux
-        + (vby - vay + (c.surface_y or 0)) * uy
-        + (vbz - vaz + (c.surface_z or 0)) * uz
+    return vbx - vax + (c.surface_x or 0), vby - vay + (c.surface_y or 0), vbz - vaz + (c.surface_z or 0)
+end
+
+local function rel_vel_along(c, ux, uy, uz)
+    local x, y, z = contact_velocity(c)
+    return x * ux + y * uy + z * uz
 end
 
 -- a restitution patch has at most four existing normal rows. its four-point
@@ -359,6 +361,7 @@ end
 function Solver:_prepare(cache, step_index, dt, gravity, world)
     local n  = 0   -- normal contact points
     local nf = 0   -- friction constraints (one per manifold)
+    local needs_position = false
     local restitution_threshold = max(RESTITUTION_FLOOR, 2 * (gravity or 0) * dt)
     -- velocity-bias factor: beta/dt like Box2D, using the shared baumgarte + slop tuning
     local slop_v = self.slop
@@ -528,6 +531,7 @@ function Solver:_prepare(cache, step_index, dt, gravity, world)
                             rbx, rby, rbz, b_im, b_Ixx, b_Iyy, b_Izz, b_Ixy, b_Ixz, b_Iyz,
                             nx, ny, nz)
                         local pen = pt.penetration or 0
+                        if pen > ANGULAR_NGS_MIN_PEN then needs_position = true end
                         c.penetration = pen
                         c.corrected   = 0
 
@@ -654,7 +658,7 @@ function Solver:_prepare(cache, step_index, dt, gravity, world)
 
     self._count  = n
     self._fcount = nf
-    return n
+    return n, needs_position
 end
 
 -- resume near last frame's solution: fewer iters, less jitter
@@ -733,8 +737,9 @@ function Solver:_solve_friction_velocity()
         local pn_sum = 0
         for k = f.cstart, f.cend do pn_sum = pn_sum + list[k].pn end
         local fmax = f.friction * pn_sum
-        local vt1 = rel_vel_along(f, f.t1x, f.t1y, f.t1z)
-        local vt2 = rel_vel_along(f, f.t2x, f.t2y, f.t2z)
+        local vx, vy, vz = contact_velocity(f)
+        local vt1 = vx*f.t1x + vy*f.t1y + vz*f.t1z
+        local vt2 = vx*f.t2x + vy*f.t2y + vz*f.t2z
         local nj1 = f.jt1 - f.tm11*vt1 - f.tm12*vt2
         local nj2 = f.jt2 - f.tm12*vt1 - f.tm22*vt2
         -- project the combined impulse onto the Coulomb disk. Independent axis
@@ -1175,7 +1180,7 @@ function Solver:solve(cache, step_index, dt, gravity, world)
     if not cache or not cache.manifolds then
         return 0, 0, 0
     end
-    local n = self:_prepare(cache, step_index, dt, gravity, world)
+    local n, needs_position = self:_prepare(cache, step_index, dt, gravity, world)
     if world then self:_prepare_ropes(world,dt);world.rope_solve_ms=0 end
     if n == 0 and #(world and world.ropes or {}) == 0 then
         return 0, 0, 0
@@ -1202,6 +1207,12 @@ function Solver:solve(cache, step_index, dt, gravity, world)
         self:_writeback_impulses()
     end
 
+    -- Separation can only decrease penetration. If every point is already
+    -- within slop, neither the separation pass nor a position sweep can push.
+    if not needs_position or self.position_iterations == 0 then
+        return n, viters_run, 0
+    end
+
     -- Position integration will already remove vn*dt of penetration from a
     -- separating contact. Pushing that part out as well lifted every bounce
     -- by the detection depth, adding energy on each impact
@@ -1209,8 +1220,10 @@ function Solver:solve(cache, step_index, dt, gravity, world)
         local list = self._c
         for i = 1, n do
             local c = list[i]
-            local vn = rel_vel_along(c, c.nx, c.ny, c.nz)
-            c.separation = vn > 0 and vn * dt or 0
+            if c.penetration > ANGULAR_NGS_MIN_PEN then
+                local vn = rel_vel_along(c, c.nx, c.ny, c.nz)
+                c.separation = vn > 0 and vn * dt or 0
+            end
         end
     end
 

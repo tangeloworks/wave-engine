@@ -225,6 +225,7 @@ local function _sync_runtime_key(obj, key, d, rt)
         rt.fill_color = d.fill_color
         rt.outline_color = d.outline_color
         rt.outline_thickness = d.outline_thickness or 0
+        rt.corner_radius = d.corner_radius or 0
         rt.show_fill = d.show_fill == true
         rt.show_outline = d.show_outline == true
         rt.mousecheck = d.mousecheck == true
@@ -296,6 +297,8 @@ local function _sync_runtime_key(obj, key, d, rt)
         rt.outline_color = d.outline_color
     elseif key == "outline_thickness" then
         rt.outline_thickness = d.outline_thickness or 0
+    elseif key == "corner_radius" then
+        rt.corner_radius = d.corner_radius or 0
     elseif key == "show_fill" then
         rt.show_fill = d.show_fill == true
     elseif key == "show_outline" then
@@ -541,6 +544,7 @@ Element._property_dirty = {
     fill_color = true,
     outline_color = true,
     outline_thickness = true,
+    corner_radius = true,
     show_fill = true,
     show_outline = true,
     visible = true,
@@ -660,6 +664,7 @@ box fill/outline draw OUTSIDE the element's own child canvas, so the element's
 own _canvas stays valid. ambiguous keys (opacity: compiled-path eligibility;
 outline_thickness: draws past rect bounds) stay in the conservative path ]]
 Element._visual_dirty_keys = {
+    corner_radius = true,
     fill_color = true,
     outline_color = true,
     show_fill = true,
@@ -999,6 +1004,7 @@ function Element:init(args)
     d.children = {}
     d.outline_color = args.outline_color or { 1, .3, .1, 1 }
     d.outline_thickness = (args.outline_thickness or 2) * resScale
+    d.corner_radius = args.corner_radius or 0
     d.fill_color = args.fill_color or { .1, .3, .9, .3 }
     d.show_outline = args.show_outline or false
     d.show_fill = args.show_fill or false
@@ -2026,6 +2032,15 @@ end
 
 function Element:draw_self(rect) end
 
+local function box_rect(mode, x, y, w, h, radius)
+    if radius and radius > 0 and w > 0 and h > 0 then
+        local r = math.min(radius, w * 0.5, h * 0.5)
+        love.graphics.rectangle(mode, x, y, w, h, r, r)
+    else
+        love.graphics.rectangle(mode, x, y, w, h)
+    end
+end
+
 function Element:draw_box(rect, rt, d)
     d = d or rawget(self, "__data")
     rt = rt or rawget(self, "__rt") or _sync_runtime_key(self, nil, d)
@@ -2048,12 +2063,12 @@ function Element:draw_box(rect, rt, d)
     if rect.rotation == 0 and not hasOnDraw and not hasCustomDraw then
         if hasFill then
             love.graphics.setColor(rt.fill_color)
-            love.graphics.rectangle("fill", rect.position.x, rect.position.y, size.x, size.y)
+            box_rect("fill", rect.position.x, rect.position.y, size.x, size.y, rt.corner_radius)
         end
         if hasOutline then
             love.graphics.setColor(rt.outline_color)
             love.graphics.setLineWidth(rt.outline_thickness)
-            love.graphics.rectangle("line", rect.position.x, rect.position.y, size.x, size.y)
+            box_rect("line", rect.position.x, rect.position.y, size.x, size.y, rt.corner_radius)
         end
         return
     end
@@ -2078,13 +2093,13 @@ function Element:draw_box(rect, rt, d)
 
     if hasFill then
         love.graphics.setColor(rt.fill_color)
-        love.graphics.rectangle("fill", 0, 0, size.x, size.y)
+        box_rect("fill", 0, 0, size.x, size.y, rt.corner_radius)
     end
 
     if hasOutline then
         love.graphics.setColor(rt.outline_color)
         love.graphics.setLineWidth(rt.outline_thickness)
-        love.graphics.rectangle("line", 0, 0, size.x, size.y)
+        box_rect("line", 0, 0, size.x, size.y, rt.corner_radius)
     end
 
     if hasOnDraw then
@@ -2171,6 +2186,7 @@ local function _render_emit_box(list, rect, rt)
             rotation = rect.rotation or 0,
             ax = rect._ax or 0,
             ay = rect._ay or 0,
+            radius = rt.corner_radius,
             color = rt.fill_color
         }
     end
@@ -2185,6 +2201,7 @@ local function _render_emit_box(list, rect, rt)
             ax = rect._ax or 0,
             ay = rect._ay or 0,
             color = rt.outline_color,
+            radius = rt.corner_radius,
             lineWidth = rt.outline_thickness or 1
         }
     end
@@ -2568,13 +2585,13 @@ local function _draw_fill_command(cmd)
     local color = cmd.color or { 1, 1, 1, 1 }
     love.graphics.setColor(color)
     if math.abs(cmd.rotation or 0) < 1e-6 then
-        love.graphics.rectangle("fill", cmd.x, cmd.y, cmd.w, cmd.h)
+        box_rect("fill", cmd.x, cmd.y, cmd.w, cmd.h, cmd.radius)
     else
         love.graphics.push()
         love.graphics.translate(cmd.x + cmd.ax, cmd.y + cmd.ay)
         love.graphics.rotate(cmd.rotation)
         love.graphics.translate(-cmd.ax, -cmd.ay)
-        love.graphics.rectangle("fill", 0, 0, cmd.w, cmd.h)
+        box_rect("fill", 0, 0, cmd.w, cmd.h, cmd.radius)
         love.graphics.pop()
     end
 end
@@ -2584,13 +2601,13 @@ local function _draw_outline_command(cmd)
     love.graphics.setColor(color)
     love.graphics.setLineWidth(cmd.lineWidth or 1)
     if math.abs(cmd.rotation or 0) < 1e-6 then
-        love.graphics.rectangle("line", cmd.x, cmd.y, cmd.w, cmd.h)
+        box_rect("line", cmd.x, cmd.y, cmd.w, cmd.h, cmd.radius)
     else
         love.graphics.push()
         love.graphics.translate(cmd.x + cmd.ax, cmd.y + cmd.ay)
         love.graphics.rotate(cmd.rotation)
         love.graphics.translate(-cmd.ax, -cmd.ay)
-        love.graphics.rectangle("line", 0, 0, cmd.w, cmd.h)
+        box_rect("line", 0, 0, cmd.w, cmd.h, cmd.radius)
         love.graphics.pop()
     end
 end
@@ -2748,12 +2765,12 @@ local function _prepare_render_ops(list)
         batch runs (every element emits one between its draw commands, which
         otherwise caps every run at length 1 and disables batching entirely)
         visits inside a run are hoisted ahead of the batched op ]]
-        if cmd.op == "fill" and math.abs(cmd.rotation or 0) < 1e-6 then
+        if cmd.op == "fill" and (cmd.radius or 0) <= 0 and math.abs(cmd.rotation or 0) < 1e-6 then
             local fills = { i }
             local j = i + 1
             while j <= #list do
                 local nxt = list[j]
-                if nxt.op == "fill" and math.abs(nxt.rotation or 0) < 1e-6 then
+                if nxt.op == "fill" and (nxt.radius or 0) <= 0 and math.abs(nxt.rotation or 0) < 1e-6 then
                     fills[#fills + 1] = j
                 elseif nxt.op ~= "visit" then
                     break

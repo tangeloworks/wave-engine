@@ -1,17 +1,16 @@
 -- persistent world geometry for native effects. Vertices are Roblox
 -- positions, UVs and linear RGBA, submitted into the sorted transparent pass
 local WorldMesh = {}
-local age_ffi_available, age_ffi = pcall(require,"ffi")
--- one owned 40-byte-per-vertex staging buffer, its pointer never outlives Data
--- existing table uploads remain the fallback when FFI/Data is unavailable
-local function new_age_upload_data(capacity)
-    if not age_ffi_available or not age_ffi or not love.data
+local ffi_available, ffi = pcall(require,"ffi")
+-- One owned buffer per stream. The pointer never outlives the ByteData.
+local function new_upload_data(bytes)
+    if not ffi_available or not ffi or not love.data
         or type(love.data.newByteData)~="function" then return nil end
-    local ok,data=pcall(love.data.newByteData,capacity*40)
+    local ok,data=pcall(love.data.newByteData,bytes)
     if not ok or not data then return nil end
     local pointer_ok,pointer=pcall(data.getFFIPointer,data)
     if pointer_ok and pointer~=nil then
-        local cast_ok,floats=pcall(age_ffi.cast,"float*",pointer)
+        local cast_ok,floats=pcall(ffi.cast,"float*",pointer)
         if cast_ok and floats~=nil then return data,floats end
     end
     if data.release then data:release() end
@@ -19,7 +18,7 @@ local function new_age_upload_data(capacity)
 end
 -- match Mesh table float attributes: omitted values become zero, numeric
 -- strings are accepted, other non-number values keep the original error
-local function age_float_component(value)
+local function float_component(value)
     if value==nil then return 0 end
     if type(value)=="number" then return value end
     if type(value)=="string" then
@@ -189,7 +188,7 @@ function WorldMesh.create(core, capacity, options)
         item.age_shader=love.graphics.newShader(item.age_lighting and lit_source(core,source)or source)
         item.age_time=0
         item.birth_times,item.position_sums,item.age_upload_rows={}, {0,0,0}, {}
-        item.age_upload_data,item.age_upload_floats=new_age_upload_data(capacity)
+        item.age_upload_data,item.age_upload_floats=new_upload_data(capacity*40)
         if item.age_upload_data then item.age_upload_bytes=capacity*40 end
         function item:set_age_time(time)
             assert(not self.destroyed and finite(time),"live mesh and finite age time required")
@@ -248,7 +247,20 @@ function WorldMesh.create(core, capacity, options)
         if count > 0 then
             if not self.mesh then self.mesh=love.graphics.newMesh(age and aged_format or format,capacity,"triangles","stream") end
             local uploaded=vertices
-            if age then
+            if not age then
+                if self.upload_data == nil then
+                    self.upload_data,self.upload_floats = new_upload_data(capacity * 36)
+                    self.upload_data = self.upload_data or false
+                end
+                local floats = self.upload_floats
+                if floats then
+                    uploaded = self.upload_data
+                    for i = 1, count do
+                        local row, offset = vertices[i], (i - 1) * 9
+                        for j = 1, 9 do floats[offset + j - 1] = float_component(row[j]) end
+                    end
+                end
+            else
                 -- keep CPU lifetime/centroid data in doubles. GPU times share
                 -- this upload epoch, avoiding absolute-clock float drift in
                 -- long sessions while retaining the same per-frame fade
@@ -260,7 +272,7 @@ function WorldMesh.create(core, capacity, options)
                         local src=vertices[i]
                         local offset=(i-1)*10
                         for component=1,9 do
-                            floats[offset+component-1]=age_float_component(src[component])
+                            floats[offset+component-1]=float_component(src[component])
                         end
                         floats[offset+9]=src[10]-self.age_upload_epoch
                     end
@@ -312,6 +324,8 @@ function WorldMesh.create(core, capacity, options)
         if self.destroyed then return end
         self.destroyed,self.count=true,0
         if self.mesh then self.mesh:release();self.mesh=nil end
+        self.upload_floats = nil
+        if self.upload_data then self.upload_data:release(); self.upload_data = nil end
         if self.age_shader then release_age_shader(core,self.age_shader);self.age_shader=nil end
         self.age_upload_floats=nil
         if self.age_upload_data then self.age_upload_data:release();self.age_upload_data=nil end

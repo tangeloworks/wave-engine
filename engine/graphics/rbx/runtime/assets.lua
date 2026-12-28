@@ -493,6 +493,12 @@ float sampleDirectionalShadowTap(
     return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
 }
 
+float shadowTexelWeight(vec3 taps, float cell)
+{
+    vec3 weights = max(vec3(0.0), 1.0 - abs(taps - cell));
+    return weights.x + weights.y + weights.z;
+}
+
 float sampleDirectionalShadowCascade(
     float cascade, vec3 worldPos, vec3 worldNormal, float ndotl)
 {
@@ -538,35 +544,60 @@ float sampleDirectionalShadowCascade(
         + max(0.0, 1.0 - ndotl) * uShadowParams.y;
 
     float visibility = 0.0;
-    // Nine fixed kernel locations, each with four bounded comparisons (36
-    // maximum). ShadowSoftness changes footprint, not an unbounded loop count.
-    visibility += sampleDirectionalShadowTap(
-        atlasUv + texel * vec2(-1.0, -1.0), atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
-    visibility += sampleDirectionalShadowTap(
-        atlasUv + texel * vec2(0.0, -1.0), atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
-    visibility += sampleDirectionalShadowTap(
-        atlasUv + texel * vec2(1.0, -1.0), atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
-    visibility += sampleDirectionalShadowTap(
-        atlasUv + texel * vec2(-1.0, 0.0), atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
-    visibility += sampleDirectionalShadowTap(
-        atlasUv, atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
-    visibility += sampleDirectionalShadowTap(
-        atlasUv + texel * vec2(1.0, 0.0), atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
-    visibility += sampleDirectionalShadowTap(
-        atlasUv + texel * vec2(-1.0, 1.0), atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
-    visibility += sampleDirectionalShadowTap(
-        atlasUv + texel * vec2(0.0, 1.0), atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
-    visibility += sampleDirectionalShadowTap(
-        atlasUv + texel * vec2(1.0, 1.0), atlasUv, receiverDepth,
-        receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+    // The nine bilinear taps overlap on a 5x5 grid at typical softness.
+    // Combine their separable weights before comparing the shared texels.
+    vec2 stepUv = uShadowAtlasInfo.xy;
+    vec2 lowUv = atlasUv - texel;
+    vec2 highUv = atlasUv + texel;
+    if (kernelRadius <= 1.5
+        && lowUv.x >= tileMin + stepUv.x * 0.5 && highUv.x <= tileMax - stepUv.x * 0.5
+        && lowUv.y >= stepUv.y * 0.5 && highUv.y <= 1.0 - stepUv.y * 0.5) {
+        vec2 low = lowUv / stepUv - 0.5;
+        vec2 mid = atlasUv / stepUv - 0.5;
+        vec2 high = highUv / stepUv - 0.5;
+        vec2 first = floor(low);
+        for (int y = 0; y < 5; ++y) {
+            float row = first.y + float(y);
+            float wy = shadowTexelWeight(vec3(low.y, mid.y, high.y), row);
+            for (int x = 0; x < 5; ++x) {
+                float col = first.x + float(x);
+                float wx = shadowTexelWeight(vec3(low.x, mid.x, high.x), col);
+                visibility += wx * wy * sampleDirectionalShadowPoint(
+                    (vec2(col, row) + 0.5) * stepUv, atlasUv, receiverDepth,
+                    receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+            }
+        }
+    } else {
+        // Nine fixed kernel locations, each with four bounded comparisons (36
+        // maximum). ShadowSoftness changes footprint, not an unbounded loop count.
+        visibility += sampleDirectionalShadowTap(
+            atlasUv + texel * vec2(-1.0, -1.0), atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+        visibility += sampleDirectionalShadowTap(
+            atlasUv + texel * vec2(0.0, -1.0), atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+        visibility += sampleDirectionalShadowTap(
+            atlasUv + texel * vec2(1.0, -1.0), atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+        visibility += sampleDirectionalShadowTap(
+            atlasUv + texel * vec2(-1.0, 0.0), atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+        visibility += sampleDirectionalShadowTap(
+            atlasUv, atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+        visibility += sampleDirectionalShadowTap(
+            atlasUv + texel * vec2(1.0, 0.0), atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+        visibility += sampleDirectionalShadowTap(
+            atlasUv + texel * vec2(-1.0, 1.0), atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+        visibility += sampleDirectionalShadowTap(
+            atlasUv + texel * vec2(0.0, 1.0), atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+        visibility += sampleDirectionalShadowTap(
+            atlasUv + texel * vec2(1.0, 1.0), atlasUv, receiverDepth,
+            receiverPlaneDepthPerTexel, bias, tileMin, tileMax);
+    }
     visibility /= 9.0;
     return mix(clamp(uShadowParams.w, 0.0, 1.0), 1.0, visibility);
 }
@@ -3922,9 +3953,21 @@ varying float vShadowDepth;
 varying float vShadowVertexAlpha;
 
 #ifdef VERTEX
+#ifdef RBX_SHADOW_POSE_BATCH
+attribute float ShadowPoseIndex;
+uniform vec4 uShadowPoseRows[36];
+#endif
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
+#ifdef RBX_SHADOW_POSE_BATCH
+    int row = int(ShadowPoseIndex) * 3;
+    vec4 p = vec4(vertex_position.xyz, 1.0);
+    vec3 world = vec3(dot(uShadowPoseRows[row], p),
+        dot(uShadowPoseRows[row + 1], p), dot(uShadowPoseRows[row + 2], p));
+    vec4 clipPos = uShadowMatrix * vec4(world, 1.0);
+#else
     vec4 clipPos = uShadowMatrix * vec4(rbxRigidPoint(vertex_position.xyz), 1.0);
+#endif
     vShadowDepth = clipPos.z / max(abs(clipPos.w), 0.000001) * 0.5 + 0.5;
     vShadowVertexAlpha = VertexColor.a;
     return clipPos;

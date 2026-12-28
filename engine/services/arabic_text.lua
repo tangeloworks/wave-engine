@@ -763,7 +763,7 @@ function ArabicText.joining_type(cp)
     return joining_type(cp)
 end
 
-local function can_join(codepoints, i)
+local function can_join(codepoints, i, previous, following)
     local tp_this = joining_type(codepoints[i])
     if tp_this == JOINING_TYPES.TRANSPARENT or tp_this == JOINING_TYPES.NON_JOINING then
         return false, false
@@ -772,7 +772,7 @@ local function can_join(codepoints, i)
     local join_left, join_right = false, false
 
     -- find previous non-transparent
-    local tp_prev
+    local tp_prev = previous and joining_type(previous)
     for j = i - 1, 1, -1 do
         local jt = joining_type(codepoints[j])
         if jt ~= JOINING_TYPES.TRANSPARENT then
@@ -780,7 +780,7 @@ local function can_join(codepoints, i)
         end
     end
     -- find next non-transparent
-    local tp_next
+    local tp_next = following and joining_type(following)
     for j = i + 1, #codepoints do
         local jt = joining_type(codepoints[j])
         if jt ~= JOINING_TYPES.TRANSPARENT then
@@ -823,14 +823,15 @@ function ArabicText.form(cp, joinL, joinR)
     return ch.isolated or cp
 end
 
-local function apply_ligatures(seq)
+local function apply_ligatures(seq, previous)
     local out, i = {}, 1
     while i <= #seq do
         local cur, nxt = seq[i], seq[i + 1]
         if cur == 0x0644 and nxt then -- Lam
             local lt = LAM_ALIF_LIGATURES[cur]
             if lt and lt[nxt] then
-                local prev_join = false
+                local preceding = previous and joining_type(previous)
+                local prev_join = preceding == JOINING_TYPES.LEFT or preceding == JOINING_TYPES.DUAL
                 for j = #out, 1, -1 do
                     local tp = joining_type(out[j])
                     if tp ~= JOINING_TYPES.TRANSPARENT then
@@ -894,7 +895,9 @@ function ArabicText.shape_text(text, font_path, font_size, opts)
         return false
     end
 
-    if HarfBuzzText.is_available() then
+    -- The optional wrapper shapes whole strings and cannot pass neighboring
+    -- characters outside a markup run to HarfBuzz.
+    if HarfBuzzText.is_available() and not (opts and (opts.previous or opts.following)) then
         -- Projects that use HarfBuzz supply their own font path. the shaping
         -- fallback below remains available when no project font is configured
         local hb_out = font_path and HarfBuzzText.shape_text(text, font_path, font_size, opts) or nil
@@ -931,14 +934,17 @@ function ArabicText.shape_text(text, font_path, font_size, opts)
         cps = t
     end
 
-    cps = apply_ligatures(cps)
+    -- A style boundary can split a word. Only the joining context crosses
+    -- that boundary so every output glyph keeps its own style.
+    local previous, following = opts and opts.previous, opts and opts.following
+    cps = apply_ligatures(cps, previous)
 
     local shaped = {}
     for i, cp in ipairs(cps) do
         if joining_type(cp) == JOINING_TYPES.TRANSPARENT then
             shaped[#shaped + 1] = cp
         else
-            local L, R = can_join(cps, i)
+            local L, R = can_join(cps, i, previous, following)
             shaped[#shaped + 1] = ArabicText.form(cp, L, R)
         end
     end

@@ -172,25 +172,8 @@ function input_mgr.execute_key_handler(key_name, action, ...)
     end
 end
 
-input_mgr.debug_commands = {
-    ['0'] = function()
-        G.debug.on = not G.debug.on
-        if G.debug.on then
-            G.pipeline:enable('draw', 'debug')
-            G.pipeline:enable('update', 'debug')
-        else
-            G.pipeline:disable('draw', 'debug')
-            G.pipeline:disable('update', 'debug')
-        end
-    end,
-    -- toggle noclip (free-fly, no character/camera collision or raycasts). only meaningful
-    -- while debug mode is on, gameplay code reads G.debug.noclip
-    ['9'] = function()
-        if G.debug then
-            G.debug.noclip = not G.debug.noclip
-        end
-    end,
-}
+-- Older projects can still clear their former debug bindings.
+input_mgr.debug_commands = {}
 
 function input_mgr.update_primary_device()
     local current_time = love.timer.getTime()
@@ -245,10 +228,6 @@ function input_mgr.keypressed(key, scancode, isrepeat)
     -- rebind capture swallows the press before debug commands / typing / actions
     if input_mgr.bindings and input_mgr.bindings.feed_capture('keyboard', key) then
         return
-    end
-
-    if G.devbuild and not isrepeat and not input_mgr.state.typing and input_mgr.debug_commands[key] then
-        input_mgr.debug_commands[key]()
     end
 
     if input_mgr.state.typing then

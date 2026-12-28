@@ -2,22 +2,23 @@
 local utf8_ok, utf8 = pcall(require, "utf8")
 
 local Editor = {}
+local Guides = require("engine/ui/editor_guides")
 
 local COLORS = {
-    bg = { 0.09, 0.095, 0.11, 1 },
-    panel = { 0.125, 0.13, 0.15, 1 },
-    panel2 = { 0.16, 0.165, 0.19, 1 },
-    panel3 = { 0.20, 0.21, 0.24, 1 },
-    stroke = { 0.31, 0.33, 0.38, 1 },
-    text = { 0.88, 0.90, 0.94, 1 },
-    dim = { 0.55, 0.58, 0.64, 1 },
-    accent = { 0.20, 0.55, 1.00, 1 },
-    accent_soft = { 0.20, 0.55, 1.00, 0.18 },
+    bg = { 0.075, 0.078, 0.095, 1 },
+    panel = { 0.12, 0.125, 0.148, 1 },
+    panel2 = { 0.17, 0.176, 0.205, 1 },
+    panel3 = { 0.224, 0.23, 0.267, 1 },
+    stroke = { 0.24, 0.247, 0.28, 1 },
+    text = { 0.95, 0.957, 0.98, 1 },
+    dim = { 0.695, 0.71, 0.765, 1 },
+    accent = { 0.39, 0.709, 1.00, 1 },
+    accent_soft = { 0.15, 0.279, 0.43, 1 },
+    action = { 0.085, 0.38, 0.83, 1 },
+    guide = { 1, 0.32, 0.59, 1 },
     warning = { 1.00, 0.62, 0.16, 1 },
-    input = { 0.075, 0.08, 0.095, 1 },
-    danger = { 0.74, 0.18, 0.20, 1 },
+    input = { 0.174, 0.18, 0.211, 1 },
     surface = { 0.82, 0.84, 0.88, 1 },
-    row_stroke = { 0.22, 0.24, 0.28, 1 },
 }
 
 local DEFAULT_PRESETS = {
@@ -30,13 +31,13 @@ local DEFAULT_PRESETS = {
 }
 
 local MIN_SIZE_PX = 8
-local HANDLE_SIZE = 13
-local PANEL_LEFT_W = 280
-local PANEL_RIGHT_W = 360
+local HANDLE_SIZE = 7
+local PANEL_LEFT_W = 232
+local PANEL_RIGHT_W = 294
 local PANEL_COLLAPSED_W = 46
 local TOOLBAR_H = 56
 local PANEL_PAD = 12
-local BUTTON_H = 40
+local BUTTON_H = 32
 local BUTTON_FONT_SIZE = 15
 local ROW_H = 32
 
@@ -49,6 +50,7 @@ local state = {
     clipboard = nil,
     active_op = nil,
     pending_reparent = false,
+    toolbar_buttons = {},
     grid_sizes = { 0, 4, 8, 16, 32, 64 },
     grid_index = 3,
     preset_index = 1,
@@ -77,7 +79,7 @@ local state = {
     open_context = nil,
     explorer_collapsed = false,
     properties_collapsed = false,
-    property_sections = { common = true, Text = true, Image = true },
+    property_sections = { anchor = false },
     undo_stack = {},
     redo_stack = {},
     restoring = false,
@@ -105,10 +107,6 @@ local properties_list
 local preview_hit_layer
 local preview_root
 local design_root
-local status_text
-local grid_button
-local resolution_button
-local toolbar_buttons = {}
 local record_snapshot
 local reparent_selection
 local filedialog_loaded = false
@@ -357,7 +355,10 @@ end
 local function make_text(args)
     args = args or {}
     args.textColor = args.textColor or COLORS.text
+    args.font = args.font or "Poppins-Regular"
     args.fontSize = args.fontSize or 15
+    args.wrapMode = args.wrapMode or "none"
+    args.deferBuild = false
     args.textFits = args.textFits == nil and true or args.textFits
     args.textScaled = args.textScaled == nil and false or args.textScaled
     args.textAlignX = args.textAlignX or "left"
@@ -409,44 +410,31 @@ local function set_node_visible(node, visible)
     end
 end
 
-local function make_button(label, on_click, w)
-    local btn = make_text {
+local function draw_button(self, size)
+    love.graphics.setColor(self.fill_color)
+    love.graphics.rectangle("fill", 0, 0, size.x, size.y, 7, 7)
+end
+
+local function make_button(label, on_click, w, fill)
+    return make_text {
         text = label,
-        show_fill = true,
-        fill_color = COLORS.panel2,
-        show_outline = true,
-        outline_color = COLORS.stroke,
-        outline_thickness = 1,
+        fill_color = fill or COLORS.panel2,
+        on_draw = draw_button,
         mousecheck = true,
         selectable = false,
         textAlignX = "center",
         fontSize = BUTTON_FONT_SIZE,
-        size = { offset = vec2(w or 96, BUTTON_H) },
+        size = { offset = vec2(w, BUTTON_H) },
         on_mouse_enter = function(self)
             self.fill_color = COLORS.panel3
         end,
         on_mouse_leave = function(self)
-            self.fill_color = COLORS.panel2
+            self.fill_color = fill or COLORS.panel2
         end,
         on_mouse_clicked = function(self, b)
-            if b == 1 and on_click then on_click(self) end
+            if b == 1 then on_click(self) end
         end,
     }
-    btn.toolbar = true
-    return btn
-end
-
-local function make_label(text, x, y, w, h, parent)
-    local t = make_text {
-        text = text,
-        position = { offset = vec2(x, y) },
-        size = { offset = vec2(w, h or 28) },
-        textColor = COLORS.dim,
-        textAlignX = "left",
-        fontSize = 15,
-    }
-    if parent then parent:add(t) end
-    return t
 end
 
 local function get_preview_parent_rect()
@@ -738,6 +726,9 @@ end
 
 local function get_property(elem, path)
     if not elem then return nil end
+    -- Element scales outline thickness on construction. Store design units
+    -- so exporting or restoring history never applies that scale twice.
+    if path == "outline_thickness" then return elem.outline_thickness / (G.resScaleFactor or 1) end
     if path == "source" then
         return elem.source or elem._resolved_source or elem.path or ""
     end
@@ -793,6 +784,7 @@ local function set_property_no_history(elem, path, value)
     end
 
     if #parts == 1 then
+        if path == "outline_thickness" then value = value * (G.resScaleFactor or 1) end
         elem[parts[1]] = value
         return
     end
@@ -971,6 +963,7 @@ local COMMON_EXPORT_PROPS = {
     { "show_outline",      "bool" },
     { "outline_color",     "color" },
     { "outline_thickness", "number" },
+    { "corner_radius", "number" },
 }
 
 local OPTIONAL_COMMON_EXPORT_PROPS = {
@@ -1068,6 +1061,7 @@ local COMMON_DEFAULTS = {
     show_outline = false,
     outline_color = { 1, 0.3, 0.1, 1 },
     outline_thickness = 2,
+    corner_radius = 0,
 }
 
 local TEXT_DEFAULTS = {
@@ -1083,8 +1077,8 @@ local TEXT_DEFAULTS = {
     opacity = 1,
 }
 
+-- Icon paths can default to linear filtering, so always export the chosen mode.
 local IMAGE_DEFAULTS = {
-    resample_mode = "nearest",
     scale_type = "stretch",
     flip_x = false,
     flip_y = false,
@@ -1418,6 +1412,7 @@ local function add_user_element(parent, cls)
         base.show_fill = false
         base.textColor = { 1, 1, 1, 1 }
         base.fontSize = 24
+        base.font = "Poppins-Regular"
         base.textScaled = false
     elseif cls == "Image" then
         base.source = G.icon_path
@@ -1611,6 +1606,18 @@ local function make_panel(name, x, w)
     return panel
 end
 
+-- The preview paints an opaque background. Draw guides on that layer before
+-- its children so the grid stays behind the artwork at any zoom.
+local function draw_grid(_, size)
+    local step = grid_size()
+    if step == 0 then return end
+    while step * state.zoom < 10 do step = step * 2 end
+    love.graphics.setColor(0, 0, 0, 0.07)
+    love.graphics.setLineWidth(1 / state.zoom)
+    for x = step, size.x - 1, step do love.graphics.line(x, 0, x, size.y) end
+    for y = step, size.y - 1, step do love.graphics.line(0, y, size.x, y) end
+end
+
 local function create_roots()
     editor_root = mark_internal(Element {
         name = "UIEditorRoot",
@@ -1630,7 +1637,7 @@ local function create_roots()
     toolbar = make_element {
         name = "Toolbar",
         show_fill = true,
-        fill_color = { 0.105, 0.11, 0.13, 1 },
+        fill_color = COLORS.panel,
         show_outline = true,
         outline_color = COLORS.stroke,
         outline_thickness = 1,
@@ -1646,7 +1653,7 @@ local function create_roots()
     center_panel = make_element {
         name = "PreviewPanel",
         show_fill = true,
-        fill_color = { 0.075, 0.08, 0.095, 1 },
+        fill_color = COLORS.bg,
         show_outline = true,
         outline_color = COLORS.stroke,
         outline_thickness = 1,
@@ -1661,6 +1668,7 @@ local function create_roots()
         mousecheck = true,
         zindex = 500,
         on_mouse_click = function(_, button, x, y)
+            if state.shortcuts then state.shortcuts = false; return end
             if button == 3 or (button == 1 and h_down()) then
                 Editor.begin_pan(x, y)
                 return
@@ -1691,7 +1699,12 @@ local function create_roots()
             local px, py = screen_to_preview(x, y)
             local target = hit_test_design(px, py)
             if target then
-                if ctrl_down() then toggle_selection(target) else select_one(target) end
+                if ctrl_down() then
+                    toggle_selection(target)
+                    if not selection_contains(target) then return end
+                elseif not selection_contains(target) then
+                    select_one(target)
+                end
                 local now = love.timer.getTime()
                 local ddx = (x or 0) - (state.last_canvas_click_x or 0)
                 local ddy = (y or 0) - (state.last_canvas_click_y or 0)
@@ -1724,6 +1737,7 @@ local function create_roots()
 
     preview_root = mark_internal(Element {
         name = "PreviewRoot",
+        on_draw = draw_grid,
         show_fill = true,
         fill_color = COLORS.surface,
         show_outline = true,
@@ -1743,11 +1757,8 @@ local function create_roots()
 
     context_root = mark_internal(Element {
         name = "ContextMenu",
-        show_fill = true,
         fill_color = COLORS.panel2,
-        show_outline = true,
-        outline_color = COLORS.stroke,
-        outline_thickness = 1,
+        on_draw = draw_button,
         visible = false,
         mousecheck = true,
         zindex = 20000,
@@ -1755,59 +1766,47 @@ local function create_roots()
     })
 end
 
+local function fit_canvas()
+    state.auto_zoom = true
+    state.pan.x, state.pan.y = 0, 0
+end
+
 local function add_toolbar_buttons()
-    local x = 10
-    local function add(label, fn, w)
-        local btn = make_button(label, fn, w)
-        btn.position = { offset = vec2(x, 8) }
+    local function add(label, fn, w, fill, gap)
+        local btn = make_button(label, fn, w, fill)
         toolbar:add(btn)
-        toolbar_buttons[#toolbar_buttons + 1] = { node = btn, width = w or 96 }
-        x = x + (w or 96) + 7
+        state.toolbar_buttons[#state.toolbar_buttons + 1] = { node = btn, width = w, gap = gap or 4 }
         return btn
     end
 
-    add("Element", function() add_user_element(state.primary, "Element") end, 86)
-    add("Text", function() add_user_element(state.primary, "Text") end, 68)
-    add("Image", function() add_user_element(state.primary, "Image") end, 76)
-    add("Import", function() import_from_clipboard() end, 80)
-    add("Export", function() export_to_clipboard() end, 82)
-    add("Copy", function() copy_selection() end, 70)
-    add("Paste", function() paste_clipboard(state.primary) end, 72)
-    add("Delete", function() delete_selection() end, 78)
-    grid_button = add(grid_label(), function(self)
-        state.grid_index = state.grid_index + 1
-        if state.grid_index > #state.grid_sizes then state.grid_index = 1 end
-        self:setText(grid_label(), true)
-    end, 86)
-    resolution_button = add(DEFAULT_PRESETS[state.preset_index].name, function(self)
-        state.preset_index = state.preset_index + 1
-        if state.preset_index > #DEFAULT_PRESETS then state.preset_index = 1 end
+    add("+ Element", function() add_user_element(state.primary, "Element") end, 90, COLORS.accent_soft)
+    add("+ Text", function() add_user_element(state.primary, "Text") end, 65)
+    add("+ Image", function() add_user_element(state.primary, "Image") end, 78)
+    add("Undo", function() Editor.undo() end, 54, COLORS.panel, 16)
+    add("Redo", function() Editor.redo() end, 54, COLORS.panel)
+    state.grid_button = add(grid_label(), function()
+        state.grid_index = state.grid_index % #state.grid_sizes + 1
+    end, 76, nil, 16)
+    state.resolution_button = add(DEFAULT_PRESETS[state.preset_index].name, function()
+        state.preset_index = state.preset_index % #DEFAULT_PRESETS + 1
         local preset = DEFAULT_PRESETS[state.preset_index]
         state.preview_w, state.preview_h = preset.w, preset.h
         state.preview_parent_rect._v = state.preview_parent_rect._v + 1
-        state.auto_zoom = true
+        fit_canvas()
         preview_root:mark_dirty("size")
-        self:setText(preset.name, true)
         request_editor_refresh("values")
-    end, 104)
-
-    status_text = make_text {
-        text = "",
-        textColor = COLORS.dim,
-        textAlignX = "right",
-        position = { scale = vec2(1, 0), offset = vec2(-250, 15) },
-        size = { offset = vec2(240, 28) },
-    }
-    toolbar:add(status_text)
+    end, 98)
+    state.status_text = add("Fit", fit_canvas, 92)
+    add("?", function() state.shortcuts = not state.shortcuts end, 32, COLORS.panel2, 16)
+    add("Import", function() import_from_clipboard() end, 72)
+    add("Export Lua", export_to_clipboard, 98, COLORS.action)
 end
 
 local function row_text(text, color)
     return make_text {
         text = text,
         textColor = color or COLORS.text,
-        textAlignX = "left",
-        fontSize = 14,
-        size = { scale = vec2(1, 1), offset = vec2(0, 0) },
+        size = { scale = vec2(1, 1) },
     }
 end
 
@@ -1818,55 +1817,38 @@ local function panel_scroll_max(panel, content_h)
     return math.max(0, (content_h or 0) - body_h)
 end
 
+local function panel_header(pool, parent, title, toggle)
+    if pool.header then return pool.header end
+    local root = make_element {
+        mousecheck = true,
+        position = { offset = vec2(6, 8) },
+        size = { scale = vec2(1, 0), offset = vec2(-12, 34) },
+        on_mouse_clicked = function(_, button)
+            if button == 1 then
+                toggle()
+                request_editor_refresh("structure")
+            end
+        end,
+        on_mouse_enter = function(self) self.fill_color = COLORS.panel2 end,
+        on_mouse_leave = function(self) self.fill_color = COLORS.panel end,
+        fill_color = COLORS.panel,
+        on_draw = draw_button,
+    }
+    parent:add(root)
+    local arrow = row_text("", COLORS.dim)
+    arrow.textAlignX = "center"
+    set_udim_offset(arrow, "size", 0, 1, 34, 0)
+    root:add(arrow)
+    local label = row_text(title, COLORS.text)
+    set_udim_offset(label, "position", 0, 0, 34, 0)
+    set_udim_offset(label, "size", 1, 1, -38, 0)
+    root:add(label)
+    pool.header = { root = root, toggle = arrow, label = label }
+    return pool.header
+end
+
 local rebuild_explorer
 do
-    local function ensure_explorer_header()
-        local pool = state.explorer_pool
-        if pool.header then return pool.header end
-
-        local header = make_element {
-            show_fill = true,
-            fill_color = COLORS.panel2,
-            show_outline = true,
-            outline_color = COLORS.stroke,
-            outline_thickness = 1,
-            mousecheck = true,
-            position = { offset = vec2(6, 8) },
-            size = { scale = vec2(1, 0), offset = vec2(-12, 34) },
-            on_mouse_clicked = function(_, button)
-                if button == 1 then
-                    state.explorer_collapsed = not state.explorer_collapsed
-                    state.structure_dirty = true
-                    state.explorer_dirty = true
-                    mark_editor_active("explorer_toggle")
-                end
-            end,
-        }
-        explorer_list:add(header)
-
-        local toggle = make_text {
-            text = ">",
-            show_fill = true,
-            fill_color = COLORS.input,
-            show_outline = true,
-            outline_color = COLORS.stroke,
-            outline_thickness = 1,
-            textAlignX = "center",
-            fontSize = 16,
-            position = { offset = vec2(5, 5) },
-            size = { offset = vec2(24, 24) },
-        }
-        header:add(toggle)
-
-        local label = row_text("Explorer", COLORS.text)
-        set_udim_offset(label, "position", 0, 0, 36, 0)
-        set_udim_offset(label, "size", 1, 1, -40, 0)
-        header:add(label)
-
-        pool.header = { root = header, toggle = toggle, label = label }
-        return pool.header
-    end
-
     local function build_explorer_model()
         local model = state.explorer_model
         for i = #model, 1, -1 do model[i] = nil end
@@ -1947,14 +1929,17 @@ do
         row = make_element {
             name = "ExplorerRow",
             __editor_row = true,
-            show_fill = true,
             fill_color = COLORS.panel,
-            show_outline = true,
-            outline_color = COLORS.row_stroke,
-            outline_thickness = 1,
+            on_draw = draw_button,
+            on_mouse_enter = function(self)
+                if not selection_contains(self.__model.elem) then self.fill_color = COLORS.panel2 end
+            end,
+            on_mouse_leave = function(self)
+                self.fill_color = selection_contains(self.__model.elem) and COLORS.accent_soft or COLORS.panel
+            end,
             mousecheck = true,
             position = { offset = vec2(6, 50) },
-            size = { scale = vec2(1, 0), offset = vec2(-12, ROW_H) },
+            size = { scale = vec2(1, 0), offset = vec2(-12, ROW_H - 2) },
             on_mouse_click = row_click,
             on_mouse_release = function(_, button, x, yy)
                 if button == 1 then finish_explorer_drag(x, yy) end
@@ -1964,14 +1949,8 @@ do
         explorer_list:add(row)
 
         local arrow = row_text("", COLORS.dim)
-        set_udim_offset(arrow, "size", 0.1, 1, 0, 0)
+        set_udim_offset(arrow, "size", 0, 1, 20, 0)
         arrow.textAlignX = "center"
-        arrow.show_fill = true
-        arrow.fill_color = COLORS.input
-        arrow.show_outline = true
-        arrow.outline_color = COLORS.stroke
-        arrow.outline_thickness = 1
-        arrow.mousecheck = true
         arrow.on_mouse_clicked = function(self, button)
             local model = self.__model
             local elem = model and model.elem
@@ -1985,30 +1964,20 @@ do
         row:add(arrow)
 
         local icon = row_text("", COLORS.accent)
-        set_udim_offset(icon, "position", 0.1, 0, 0, 0)
-        set_udim_offset(icon, "size", 0.9, 1, 0, 0)
-        icon.textAlignX = "right"
-        icon.show_fill = true
-        icon.fill_color = { 0.11, 0.12, 0.14, 1 }
-        icon.show_outline = true
-        icon.outline_color = COLORS.stroke
-        icon.outline_thickness = 1
-        icon.mousecheck = true
-        icon.on_mouse_click = row_click
+        set_udim_offset(icon, "size", 0, 1, 20, 0)
+        icon.textAlignX = "center"
         row:add(icon)
 
         local name_field = row_text("", COLORS.text)
         name_field.name = "NameField"
         name_field.editable = false
         name_field.mousecheck = false
-        set_udim_offset(name_field, "position", 0.1, 0, 0, 0)
         name_field.on_text_changed = function(self_text)
             local model = name_field.__model
             local elem = model and model.elem
             if not is_user_element(elem) then return end
             local cls = model.class
             local clean = _sanitize_utf8((self_text or ""):gsub("|", ""))
-            clean = clean:gsub("%s+%[[^%]]+%]$", "")
             if clean == "" then clean = cls end
             set_property(elem, "name", clean)
         end
@@ -2021,7 +1990,7 @@ do
         return item
     end
 
-    local function bind_explorer_row(item, model, visual_y, visual_index)
+    local function bind_explorer_row(item, model, visual_y)
         local elem = model.elem
         local cls = class_name(elem)
         local selected = selection_contains(elem)
@@ -2035,25 +2004,25 @@ do
 
         set_node_visible(item.row, true)
         set_udim_offset(item.row, "position", 0, 0, 6, visual_y)
-        item.row.fill_color = selected and COLORS.accent_soft or
-        ((visual_index % 2 == 0) and COLORS.panel2 or COLORS.panel)
-        item.row.outline_color = selected and COLORS.accent or COLORS.row_stroke
-
-        item.arrow:setText((elem.children and #elem.children > 0) and ((elem.__editor_expanded == false) and ">" or "v") or
-        "")
-        item.icon:setText(cls:sub(1, 1))
+        item.row.fill_color = selected and COLORS.accent_soft or COLORS.panel
+        local indent = math.min(model.depth * 14, math.max(0, left_panel:get_screen_rect().size.x - 130))
+        local has_children = elem.children and #elem.children > 0
+        item.arrow.mousecheck = has_children == true
+        set_udim_offset(item.arrow, "position", 0, 0, indent, 0)
+        item.arrow:setText(has_children and (elem.__editor_expanded == false and ">" or "v") or "")
+        set_udim_offset(item.icon, "position", 0, 0, indent + 18, 0)
+        item.icon:setText(cls == "Element" and "#" or cls:sub(1, 1))
         item.icon.textColor = elem_visible and COLORS.accent or COLORS.warning
-        item.icon.outline_color = elem_visible and COLORS.stroke or COLORS.warning
-
-        item.name_field:setText((elem.name or cls) .. "  [" .. cls .. "]")
+        item.name_field:setText(elem.name or cls)
         item.name_field.textColor = elem_visible and COLORS.text or COLORS.dim
-        set_udim_offset(item.name_field, "size", 0.9, 1, -(model.depth * 16 + 72), 0)
+        set_udim_offset(item.name_field, "position", 0, 0, indent + 44, 0)
+        set_udim_offset(item.name_field, "size", 1, 1, -indent - 51, 0)
     end
 
     local function ensure_explorer_empty()
         local pool = state.explorer_pool
         if pool.empty then return pool.empty end
-        local empty = row_text("No elements. Use the toolbar to insert UI.", COLORS.dim)
+        local empty = row_text("Add your first layer", COLORS.dim)
         set_udim_offset(empty, "position", 0, 0, PANEL_PAD, 50)
         set_udim_offset(empty, "size", 1, 0, -PANEL_PAD * 2, 54)
         empty.textAlignY = "top"
@@ -2063,7 +2032,11 @@ do
     end
 
     rebuild_explorer = function()
-        local header = ensure_explorer_header()
+        local header = panel_header(state.explorer_pool, explorer_list, "Layers", function()
+            state.explorer_collapsed = not state.explorer_collapsed
+            state.explorer_manual = true
+            if G.resolution.x < 620 and not state.explorer_collapsed then state.properties_collapsed = true end
+        end)
         header.toggle:setText(state.explorer_collapsed and ">" or "<")
         set_node_visible(header.label, not state.explorer_collapsed)
 
@@ -2092,11 +2065,11 @@ do
         for i = 1, #state.explorer_model do
             local model = state.explorer_model[i]
             local visual_y = model.y - scroll_y
-            if visual_y + model.h >= 46 and visual_y <= panel_h then
+            if visual_y >= 44 and visual_y + model.h <= panel_h then
                 if model.type == "row" then
                     visible_index = visible_index + 1
                     local item = ensure_explorer_row(visible_index)
-                    bind_explorer_row(item, model, visual_y, i)
+                    bind_explorer_row(item, model, visual_y)
                     state.explorer_rows[#state.explorer_rows + 1] = {
                         elem = model.elem,
                         y = visual_y,
@@ -2123,23 +2096,24 @@ local PROPERTY_SPECS = {
     { label = "Visible",         path = "visible",           type = "bool",   group = "common" },
     { label = "ZIndex",          path = "zindex",            type = "number", group = "common" },
     { label = "Rotation",        path = "rotation",          type = "number", group = "common" },
-    { label = "Pos Scale X",     path = "position.scale.x",  type = "number", group = "common" },
-    { label = "Pos Scale Y",     path = "position.scale.y",  type = "number", group = "common" },
-    { label = "Pos Offset X",    path = "position.offset.x", type = "number", group = "common" },
-    { label = "Pos Offset Y",    path = "position.offset.y", type = "number", group = "common" },
-    { label = "Size Scale X",    path = "size.scale.x",      type = "number", group = "common" },
-    { label = "Size Scale Y",    path = "size.scale.y",      type = "number", group = "common" },
-    { label = "Size Offset X",   path = "size.offset.x",     type = "number", group = "common" },
-    { label = "Size Offset Y",   path = "size.offset.y",     type = "number", group = "common" },
-    { label = "Anchor Scale X",  path = "anchor.scale.x",    type = "number", group = "common" },
-    { label = "Anchor Scale Y",  path = "anchor.scale.y",    type = "number", group = "common" },
-    { label = "Anchor Offset X", path = "anchor.offset.x",   type = "number", group = "common" },
-    { label = "Anchor Offset Y", path = "anchor.offset.y",   type = "number", group = "common" },
-    { label = "Fill",            path = "show_fill",         type = "bool",   group = "common" },
-    { label = "Fill Color",      path = "fill_color",        type = "color",  group = "common" },
-    { label = "Outline",         path = "show_outline",      type = "bool",   group = "common" },
-    { label = "Outline Color",   path = "outline_color",     type = "color",  group = "common" },
-    { label = "Outline Size",    path = "outline_thickness", type = "number", group = "common" },
+    { label = "Scale X",     path = "position.scale.x",  type = "number", group = "position" },
+    { label = "Scale Y",     path = "position.scale.y",  type = "number", group = "position" },
+    { label = "Offset X",    path = "position.offset.x", type = "number", group = "position" },
+    { label = "Offset Y",    path = "position.offset.y", type = "number", group = "position" },
+    { label = "Scale X",    path = "size.scale.x",      type = "number", group = "size" },
+    { label = "Scale Y",    path = "size.scale.y",      type = "number", group = "size" },
+    { label = "Offset X",   path = "size.offset.x",     type = "number", group = "size" },
+    { label = "Offset Y",   path = "size.offset.y",     type = "number", group = "size" },
+    { label = "Scale X",  path = "anchor.scale.x",    type = "number", group = "anchor" },
+    { label = "Scale Y",  path = "anchor.scale.y",    type = "number", group = "anchor" },
+    { label = "Offset X", path = "anchor.offset.x",   type = "number", group = "anchor" },
+    { label = "Offset Y", path = "anchor.offset.y",   type = "number", group = "anchor" },
+    { label = "Fill",            path = "show_fill",         type = "bool",   group = "appearance" },
+    { label = "Fill Color",      path = "fill_color",        type = "color",  group = "appearance" },
+    { label = "Corner Radius",   path = "corner_radius",     type = "number", group = "appearance" },
+    { label = "Outline",         path = "show_outline",      type = "bool",   group = "appearance" },
+    { label = "Outline Color",   path = "outline_color",     type = "color",  group = "appearance" },
+    { label = "Outline Size",    path = "outline_thickness", type = "number", group = "appearance" },
     { label = "Text",            path = "text",              type = "string", group = "Text" },
     { label = "Font Size",       path = "fontSize",          type = "number", group = "Text" },
     { label = "Text Color",      path = "textColor",         type = "color",  group = "Text" },
@@ -2197,7 +2171,7 @@ end
 
 local function spec_applies(spec)
     if #state.selected == 0 then return false end
-    if spec.group == "common" then return true end
+    if spec.group ~= "Text" and spec.group ~= "Image" then return true end
     for _, elem in ipairs(state.selected) do
         if class_name(elem) ~= spec.group then return false end
     end
@@ -2205,53 +2179,6 @@ local function spec_applies(spec)
 end
 
 local rebuild_properties
-
-local function ensure_properties_header()
-    local pool = state.properties_pool
-    if pool.header then return pool.header end
-
-    local header = make_element {
-        show_fill = true,
-        fill_color = COLORS.panel2,
-        show_outline = true,
-        outline_color = COLORS.stroke,
-        outline_thickness = 1,
-        mousecheck = true,
-        position = { offset = vec2(6, 8) },
-        size = { scale = vec2(1, 0), offset = vec2(-12, 34) },
-        on_mouse_clicked = function(_, button)
-            if button == 1 then
-                state.properties_collapsed = not state.properties_collapsed
-                state.selection_dirty = true
-                state.properties_dirty = true
-                mark_editor_active("properties_toggle")
-            end
-        end,
-    }
-    properties_list:add(header)
-
-    local toggle = make_text {
-        text = "<",
-        show_fill = true,
-        fill_color = COLORS.input,
-        show_outline = true,
-        outline_color = COLORS.stroke,
-        outline_thickness = 1,
-        textAlignX = "center",
-        fontSize = 16,
-        position = { offset = vec2(5, 5) },
-        size = { offset = vec2(24, 24) },
-    }
-    header:add(toggle)
-
-    local label = row_text("Properties", COLORS.text)
-    set_udim_offset(label, "position", 0, 0, 36, 0)
-    set_udim_offset(label, "size", 1, 1, -40, 0)
-    header:add(label)
-
-    pool.header = { root = header, toggle = toggle, label = label }
-    return pool.header
-end
 
 local function build_properties_model()
     local model = state.properties_model
@@ -2264,7 +2191,7 @@ local function build_properties_model()
             y = y + 34
         else
             local title_text = #state.selected == 1
-                and ((state.primary.name or class_name(state.primary)) .. "  [" .. class_name(state.primary) .. "]")
+                and ((state.primary.name or class_name(state.primary)) .. "  /  " .. class_name(state.primary))
                 or (#state.selected .. " elements selected")
             model[#model + 1] = { type = "title", y = y, h = 30, text = title_text }
             y = y + 36
@@ -2297,6 +2224,10 @@ local function build_properties_model()
             add_section("common", "Element")
             add_section("Text", "Text")
             add_section("Image", "Image")
+            add_section("position", "Position")
+            add_section("size", "Size")
+            add_section("anchor", "Anchor")
+            add_section("appearance", "Appearance")
         end
     end
 
@@ -2335,11 +2266,8 @@ local function ensure_property_section(index)
     if sections[index] then return sections[index] end
 
     local section = make_element {
-        show_fill = true,
-        fill_color = COLORS.panel3,
-        show_outline = true,
-        outline_color = COLORS.stroke,
-        outline_thickness = 1,
+        fill_color = COLORS.panel2,
+        on_draw = draw_button,
         mousecheck = true,
         position = { offset = vec2(6, 50) },
         size = { scale = vec2(1, 0), offset = vec2(-12, 30) },
@@ -2359,11 +2287,6 @@ local function ensure_property_section(index)
     caret.textAlignX = "center"
     set_udim_offset(caret, "position", 0, 0, 5, 4)
     set_udim_offset(caret, "size", 0, 0, 22, 22)
-    caret.show_fill = true
-    caret.fill_color = COLORS.input
-    caret.show_outline = true
-    caret.outline_color = COLORS.stroke
-    caret.outline_thickness = 1
     section:add(caret)
 
     local label = row_text("", COLORS.text)
@@ -2385,11 +2308,6 @@ local function ensure_property_row(index)
     if rows[index] then return rows[index] end
 
     local row = make_element {
-        show_fill = true,
-        fill_color = COLORS.panel,
-        show_outline = true,
-        outline_color = COLORS.row_stroke,
-        outline_thickness = 1,
         position = { offset = vec2(10, 50) },
         size = { scale = vec2(1, 0), offset = vec2(-20, 34) },
     }
@@ -2397,7 +2315,7 @@ local function ensure_property_row(index)
 
     local label = row_text("", COLORS.dim)
     set_udim_offset(label, "position", 0, 0, 7, 0)
-    set_udim_offset(label, "size", 0, 1, 132, 0)
+    set_udim_offset(label, "size", 0.46, 1, -12, 0)
     row:add(label)
 
     local field
@@ -2406,15 +2324,32 @@ local function ensure_property_row(index)
         text = "",
         textColor = COLORS.text,
         textAlignX = "left",
-        show_fill = true,
         fill_color = COLORS.input,
-        show_outline = true,
-        outline_color = COLORS.stroke,
-        outline_thickness = 1,
+        on_draw = function(self, size)
+            local spec = self.__model and self.__model.spec
+            if spec and spec.type == "bool" and self.text ~= "Mixed" then
+                local enabled = self.text == "true"
+                local x = size.x - 32
+                love.graphics.setColor(enabled and COLORS.action or COLORS.panel3)
+                love.graphics.rectangle("fill", x, 4, 36, 20, 10, 10)
+                love.graphics.setColor(COLORS.text)
+                love.graphics.circle("fill", x + (enabled and 26 or 10), 14, 7)
+                return
+            end
+            love.graphics.setColor(self.fill_color)
+            love.graphics.rectangle("fill", -7, 0, size.x + 14, size.y, 6, 6)
+            if input_mgr.state.captured_element == self then
+                love.graphics.setColor(COLORS.accent)
+                love.graphics.setLineWidth(1)
+                love.graphics.rectangle("line", -7, 0, size.x + 14, size.y, 6, 6)
+            end
+        end,
+        on_mouse_enter = function(self) self.fill_color = COLORS.panel3 end,
+        on_mouse_leave = function(self) self.fill_color = COLORS.input end,
         editable = true,
         mousecheck = true,
-        position = { offset = vec2(142, 4) },
-        size = { scale = vec2(1, 0), offset = vec2(-148, 26) },
+        position = { scale = vec2(0.46, 0), offset = vec2(8, 3) },
+        size = { scale = vec2(0.54, 0), offset = vec2(-18, 28) },
         on_mouse_click = function(self, button, x, yy)
             if button ~= 1 then return end
             local model = self.__model
@@ -2430,7 +2365,7 @@ local function ensure_property_row(index)
             local display, mixed = mixed_value_for_selection(spec.path, spec.type)
             if spec.type == "bool" then
                 with_history("property", function()
-                    local new_value = not parse_bool(display ~= "<mixed>" and display or "false")
+                    local new_value = mixed or not parse_bool(display)
                     for _, elem in ipairs(state.selected) do
                         set_property(elem, spec.path, new_value)
                     end
@@ -2466,16 +2401,20 @@ local function ensure_property_row(index)
     return item
 end
 
+local function display_field(field, spec)
+    local display, mixed = mixed_value_for_selection(spec.path, spec.type)
+    field:setText(mixed and "Mixed" or display)
+    field.textColor = mixed and COLORS.warning or (spec.type == "bool" and COLORS.dim or COLORS.text)
+end
+
 local function bind_property_row(item, model, visual_y)
     local spec = model.spec
-    local display, mixed = mixed_value_for_selection(spec.path, spec.type)
     item.field.__model = model
 
     set_node_visible(item.row, true)
     set_udim_offset(item.row, "position", 0, 0, 10, visual_y)
     item.label:setText(spec.label)
-    item.field:setText(display)
-    item.field.textColor = mixed and COLORS.warning or COLORS.text
+    display_field(item.field, spec)
 end
 
 local function update_visible_property_values()
@@ -2486,9 +2425,7 @@ local function update_visible_property_values()
         local model = item.field and item.field.__model
         local spec = model and model.spec
         if spec and item.row.visible ~= false then
-            local display, mixed = mixed_value_for_selection(spec.path, spec.type)
-            item.field:setText(display)
-            item.field.textColor = mixed and COLORS.warning or COLORS.text
+            display_field(item.field, spec)
             updated = true
         end
     end
@@ -2496,7 +2433,11 @@ local function update_visible_property_values()
 end
 
 rebuild_properties = function()
-    local header = ensure_properties_header()
+    local header = panel_header(state.properties_pool, properties_list, "Design", function()
+        state.properties_collapsed = not state.properties_collapsed
+        state.properties_manual = true
+        if G.resolution.x < 620 and not state.properties_collapsed then state.explorer_collapsed = true end
+    end)
     header.toggle:setText(state.properties_collapsed and "<" or ">")
     set_node_visible(header.label, not state.properties_collapsed)
 
@@ -2537,7 +2478,7 @@ rebuild_properties = function()
     for i = 1, #state.properties_model do
         local model = state.properties_model[i]
         local visual_y = model.y - scroll_y
-        if visual_y + model.h >= 46 and visual_y <= panel_h then
+        if visual_y >= 44 and visual_y + model.h <= panel_h then
             if model.type == "title" then
                 local title = ensure_property_title()
                 set_node_visible(title, true)
@@ -2578,16 +2519,13 @@ end
 
 local function add_context_action(label, y, fn)
     local item = make_text {
-        text = label,
+        text = "  " .. label,
         textAlignX = "left",
-        show_fill = true,
         fill_color = COLORS.panel2,
-        show_outline = true,
-        outline_color = COLORS.stroke,
-        outline_thickness = 1,
+        on_draw = draw_button,
         mousecheck = true,
         position = { offset = vec2(4, y) },
-        size = { scale = vec2(1, 0), offset = vec2(-8, 30) },
+        size = { scale = vec2(1, 0), offset = vec2(-8, state.context_h - 2) },
         on_mouse_enter = function(self) self.fill_color = COLORS.panel3 end,
         on_mouse_leave = function(self) self.fill_color = COLORS.panel2 end,
         on_mouse_clicked = function(_, button)
@@ -2604,10 +2542,9 @@ function Editor.open_context(x, y, target, source)
     remove_all_children(context_root)
     state.open_context = { x = x, y = y, target = target, source = source }
     mark_editor_active("context")
-    local menu_w, menu_h = 240, 430
+    local menu_w, menu_h = 228, math.min(426, G.resolution.y)
     context_root.position = {
-        offset = vec2(clamp(x, 0, G.resolution.x - menu_w),
-            clamp(y, TOOLBAR_H, G.resolution.y - menu_h))
+        offset = vec2(clamp(x, 0, G.resolution.x - menu_w), clamp(y, 0, G.resolution.y - menu_h))
     }
     context_root.size = { offset = vec2(menu_w, menu_h) }
     context_root.visible = true
@@ -2616,45 +2553,56 @@ function Editor.open_context(x, y, target, source)
     if not is_user_element(parent) then parent = design_root end
 
     local cy = 5
-    add_context_action("Insert Element", cy, function() add_user_element(parent, "Element") end); cy = cy + 32
-    add_context_action("Insert Text", cy, function() add_user_element(parent, "Text") end); cy = cy + 32
-    add_context_action("Insert Image", cy, function() add_user_element(parent, "Image") end); cy = cy + 34
-    add_context_action("Copy", cy, copy_selection); cy = cy + 32
-    add_context_action("Cut", cy, cut_selection); cy = cy + 32
-    add_context_action("Paste", cy, function() paste_clipboard(parent) end); cy = cy + 32
-    add_context_action("Duplicate", cy, duplicate_selection); cy = cy + 32
-    add_context_action("Delete", cy, delete_selection); cy = cy + 32
-    add_context_action("Toggle Visible", cy, function()
+    state.context_h = math.floor((menu_h - 10) / 13)
+    local function action(label, callback)
+        add_context_action(label, cy, callback)
+        cy = cy + state.context_h
+    end
+    action("Insert Element", function() add_user_element(parent, "Element") end)
+    action("Insert Text", function() add_user_element(parent, "Text") end)
+    action("Insert Image", function() add_user_element(parent, "Image") end)
+    action("Copy", copy_selection)
+    action("Cut", cut_selection)
+    action("Paste", function() paste_clipboard(parent) end)
+    action("Duplicate", duplicate_selection)
+    action("Delete", delete_selection)
+    action("Toggle Visible", function()
         with_history("visibility", function()
             for _, elem in ipairs(state.selected) do set_property(elem, "visible", elem.visible == false) end
         end)
-    end); cy = cy + 32
-    add_context_action("Move Up", cy, function() if state.primary then move_in_parent(state.primary, -1) end end); cy =
-        cy + 32
-    add_context_action("Move Down", cy, function() if state.primary then move_in_parent(state.primary, 1) end end); cy =
-        cy + 32
-    add_context_action("Attach/Reparent...", cy, function() state.pending_reparent = true end); cy = cy + 32
-    add_context_action("Clear Selection", cy, clear_selection)
+    end)
+    action("Move Up", function() if state.primary then move_in_parent(state.primary, -1) end end)
+    action("Move Down", function() if state.primary then move_in_parent(state.primary, 1) end end)
+    action("Attach/Reparent...", function() state.pending_reparent = true end)
+    action("Clear Selection", clear_selection)
 end
 
 local function update_layout()
     local w, h = G.resolution.x, G.resolution.y
-    -- wrap tools instead of losing Import/Export and preview controls at
-    -- narrow window widths. leave the canvas usable when panels are expanded
-    local tx, ty = 10, 8
-    for _, item in ipairs(toolbar_buttons) do
-        if tx > 10 and tx + item.width > w - 10 then tx, ty = 10, ty + 48 end
+    local tx, ty = PANEL_PAD, 10
+    local compact = w < 930
+    for i, item in ipairs(state.toolbar_buttons) do
+        local gap = compact and 4 or item.gap
+        local width = item.width - (compact and 8 or 0)
+        if i == 9 and not compact then tx = w - PANEL_PAD - 226 end
+        if tx + gap + width > w - PANEL_PAD or (i == 6 and w < 790) then
+            tx, ty = PANEL_PAD, ty + BUTTON_H + 6
+        end
+        if tx > PANEL_PAD then tx = tx + gap end
         set_udim_offset(item.node, "position", 0, 0, tx, ty)
-        tx = tx + item.width + 7
+        set_udim_offset(item.node, "size", 0, 0, width, BUTTON_H)
+        tx = tx + width
     end
-    TOOLBAR_H = ty + 48
+    TOOLBAR_H = ty + BUTTON_H + 10
     set_udim_offset(toolbar, "size", 1, 0, 0, TOOLBAR_H)
-    local lw = explorer_width()
-    local rw = properties_width()
-    if w < 900 then
-        lw = state.explorer_collapsed and PANEL_COLLAPSED_W or math.floor(w * 0.22)
-        rw = state.properties_collapsed and PANEL_COLLAPSED_W or math.floor(w * 0.30)
+    if state.layout_w ~= w or state.layout_h ~= h then
+        state.layout_w, state.layout_h = w, h
+        if not state.explorer_manual then state.explorer_collapsed = w < 900 end
+        if not state.properties_manual then state.properties_collapsed = w < 620 end
+        request_editor_refresh("structure")
     end
+    local lw = math.min(explorer_width(), math.floor(w * 0.32))
+    local rw = math.min(properties_width(), math.floor(w * 0.52))
     set_udim_offset(left_panel, "position", 0, 0, 0, TOOLBAR_H)
     set_udim_offset(left_panel, "size", 0, 1, lw, -TOOLBAR_H)
     set_udim_offset(right_panel, "position", 1, 0, 0, TOOLBAR_H)
@@ -2670,42 +2618,15 @@ local function update_layout()
 
     local zw = state.preview_w * state.zoom
     local zh = state.preview_h * state.zoom
-    state.preview_screen.x = cr.position.x + (cr.size.x - zw) * 0.5 + state.pan.x
-    state.preview_screen.y = cr.position.y + (cr.size.y - zh) * 0.5 + state.pan.y
+    state.preview_screen.x = math.floor(cr.position.x + (cr.size.x - zw) * 0.5 + state.pan.x + 0.5)
+    state.preview_screen.y = math.floor(cr.position.y + (cr.size.y - zh) * 0.5 + state.pan.y + 0.5)
     state.preview_screen.w = zw
     state.preview_screen.h = zh
 
-    status_text.visible = w >= 1180
-    status_text:setText(("%dx%d  %.0f%%  %s"):format(state.preview_w, state.preview_h, state.zoom * 100, grid_label()))
-    if grid_button then grid_button:setText(grid_label()) end
-    if resolution_button then
-        local preset = DEFAULT_PRESETS[state.preset_index]
-        resolution_button:setText(preset.name)
-    end
+    state.status_text:setText(("Fit   %.0f%%"):format(state.zoom * 100))
+    state.grid_button:setText(grid_label())
+    state.resolution_button:setText(DEFAULT_PRESETS[state.preset_index].name)
 end
-
-local function draw_grid()
-    local g = grid_size()
-    if not g or g <= 0 then return end
-    local ps = state.preview_screen
-    local cr = center_panel:get_screen_rect()
-    local z = state.zoom
-    love.graphics.push("all")
-    love.graphics.setScissor(math.floor(cr.position.x + 0.5), math.floor(cr.position.y + 0.5),
-        math.floor(cr.size.x + 0.5), math.floor(cr.size.y + 0.5))
-    love.graphics.setColor(0, 0, 0, 0.16)
-    love.graphics.setLineWidth(1)
-    for x = 0, state.preview_w, g do
-        local sx = ps.x + x * z
-        love.graphics.line(sx, ps.y, sx, ps.y + ps.h)
-    end
-    for y = 0, state.preview_h, g do
-        local sy = ps.y + y * z
-        love.graphics.line(ps.x, sy, ps.x + ps.w, sy)
-    end
-    love.graphics.pop()
-end
-
 
 local function get_safe_scissor(rect)
     local x1     = rect.position.x
@@ -2752,10 +2673,6 @@ local function draw_design_surface()
         love.graphics.rectangle("fill", ps.x + 6, ps.y + 8, ps.w, ps.h)
     end)
 
-    --[[ the grid draws UNDER the design tree so grid lines never cut through
-    text/font previews ]]
-    draw_grid()
-
     with_center_scissor(function()
         love.graphics.translate(ps.x, ps.y)
         love.graphics.scale(state.zoom, state.zoom)
@@ -2764,49 +2681,50 @@ local function draw_design_surface()
     end)
 
     with_center_scissor(function()
-        love.graphics.setLineWidth(2)
+        love.graphics.setLineWidth(1)
         love.graphics.setColor(COLORS.stroke)
         love.graphics.rectangle("line", ps.x, ps.y, ps.w, ps.h)
-
-        love.graphics.setColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.22)
-        love.graphics.rectangle("line", ps.x - 2, ps.y - 2, ps.w + 4, ps.h + 4)
     end)
 end
 
-local shortcut_font
 local shortcut_text = table.concat({
-    "Middle drag / H+drag: Pan",
-    "Wheel: Scroll canvas   Ctrl+Wheel: Zoom",
-    "Ctrl+Z/Y: Undo/Redo",
-    "Ctrl+C/X/V/D: Copy/Cut/Paste/Dupe",
-    "Delete: Delete   Esc: Clear/Close",
-    "Q while transform: Offset mode",
-    "Double-click Text: Edit text",
+    "Ctrl + wheel     Zoom",
+    "H + drag          Pan",
+    "Ctrl + 0            Fit canvas",
+    "Ctrl + Z / Y       Undo / redo",
+    "Ctrl + C / X / V  Copy / cut / paste",
+    "Ctrl + D            Duplicate",
+    "Ctrl + click       Multi-select",
+    "Ctrl in drag      Disable snapping",
+    "Q + drag          Edit offsets",
+    "Double-click     Edit text or image",
+    "Esc                   Close or deselect",
 }, "\n")
-local shortcut_layout
 local function draw_shortcuts()
+    local shortcut_layout = state.shortcut_layout
     local cr = center_panel:get_screen_rect()
-    shortcut_font = shortcut_font or require("engine/graphics/font_manager").get(nil, 13)
-    local pad = 10
-    local available = math.floor(cr.size.x - 24 - 2 * pad)
+    local font = require("engine/ui/menu").font("Poppins-Regular", 13)
+    local pad = 16
+    local available = math.floor(G.resolution.x - 24 - 2 * pad)
     if available < 1 then return end
-    if not shortcut_layout or shortcut_layout.available ~= available then
-        local width, lines = shortcut_font:getWrap(shortcut_text, available)
-        shortcut_layout = { available = available, width = width, lines = lines }
+    if not shortcut_layout or shortcut_layout.available ~= available or shortcut_layout.font ~= font then
+        local width, lines = font:getWrap(shortcut_text, available)
+        shortcut_layout = { available = available, width = width, lines = lines, font = font }
+        state.shortcut_layout = shortcut_layout
     end
     local lines = shortcut_layout.lines
-    local line_h = shortcut_font:getHeight() + 3
+    local line_h = font:getHeight() + 3
     local w = shortcut_layout.width + 2 * pad
     local h = #lines * line_h + pad * 2
-    local x = cr.position.x + cr.size.x - w - 12
-    local y = cr.position.y + cr.size.y - h - 12
+    local x = math.max(12, cr.position.x + cr.size.x - w - 12)
+    local y = math.max(12, cr.position.y + cr.size.y - h - 12)
     love.graphics.push("all")
-    love.graphics.setFont(shortcut_font)
-    love.graphics.setColor(0.04, 0.045, 0.055, 0.86)
-    love.graphics.rectangle("fill", x, y, w, h)
+    love.graphics.setFont(font)
+    love.graphics.setColor(COLORS.panel)
+    love.graphics.rectangle("fill", x, y, w, h, 10, 10)
     love.graphics.setLineWidth(1)
     love.graphics.setColor(COLORS.stroke)
-    love.graphics.rectangle("line", x, y, w, h)
+    love.graphics.rectangle("line", x, y, w, h, 10, 10)
     love.graphics.setColor(COLORS.text)
     for i, line in ipairs(lines) do
         love.graphics.print(line, x + pad, y + pad + (i - 1) * line_h)
@@ -2820,7 +2738,21 @@ local function draw_selection_overlay()
     love.graphics.push("all")
     love.graphics.setScissor(math.floor(cr.position.x + 0.5), math.floor(cr.position.y + 0.5),
         math.floor(cr.size.x + 0.5), math.floor(cr.size.y + 0.5))
-    love.graphics.setLineWidth(2)
+    local op = state.active_op
+    if op and (op.line_x or op.line_y) then
+        local parent = preview_to_screen_rect(get_parent_preview_rect(op.items[1].elem))
+        love.graphics.setColor(COLORS.guide)
+        love.graphics.setLineWidth(1)
+        if op.line_x then
+            local x = parent.x + op.line_x * state.zoom
+            love.graphics.line(x, parent.y, x, parent.y + parent.h)
+        end
+        if op.line_y then
+            local y = parent.y + op.line_y * state.zoom
+            love.graphics.line(parent.x, y, parent.x + parent.w, y)
+        end
+    end
+    love.graphics.setLineWidth(1.5)
     for _, elem in ipairs(state.selected) do
         if is_user_element(elem) then
             local rect = get_preview_rect(elem)
@@ -2846,8 +2778,10 @@ local function draw_selection_overlay()
             love.graphics.setColor(COLORS.accent)
             local handles = Editor.resize_handles_for_screen_rect(sr)
             for _, h in pairs(handles) do
-                love.graphics.rectangle("fill", h.x - HANDLE_SIZE * 0.5, h.y - HANDLE_SIZE * 0.5, HANDLE_SIZE,
-                    HANDLE_SIZE)
+                love.graphics.setColor(1, 1, 1)
+                love.graphics.rectangle("fill", h.x - 4, h.y - 4, 8, 8, 1, 1)
+                love.graphics.setColor(COLORS.action)
+                love.graphics.rectangle("line", h.x - 4, h.y - 4, 8, 8, 1, 1)
             end
         end
     end
@@ -2966,26 +2900,36 @@ local function update_transform()
     local mx, my = input_mgr.mouse.position.x, input_mgr.mouse.position.y
     local px, py = screen_to_preview(mx, my)
     local dx, dy = px - op.start_x, py - op.start_y
-    local offset_mode = q_down()
+    local offset_mode, free = q_down(), ctrl_down()
 
     --[[ nothing moved since the last application: skip the whole apply pass
     (rect math + dirty marks used to run every frame of a stationary drag) ]]
-    if dx == op._last_dx and dy == op._last_dy and offset_mode == op._last_offset_mode then
+    if dx == op._last_dx and dy == op._last_dy and offset_mode == op._last_offset_mode and free == op.free then
         return
     end
-    op._last_dx, op._last_dy, op._last_offset_mode = dx, dy, offset_mode
+    op._last_dx, op._last_dy, op._last_offset_mode, op.free = dx, dy, offset_mode, free
 
     if state.pending_snapshot then
+        if math.abs(dx) + math.abs(dy) < 1 / state.zoom then return end
         state.pending_snapshot = nil
+        if op.kind == "move" then
+            op.guides = Guides.collect(op.items, state.selected_map, rect_in_parent)
+        end
         record_snapshot()
     end
 
     if op.kind == "move" then
+        if op.guides then
+            dx, op.line_x = Guides.delta(op.guides.x, dx, state.zoom, snap, free)
+            dy, op.line_y = Guides.delta(op.guides.y, dy, state.zoom, snap, free)
+        end
         for _, item in ipairs(op.items) do
             local width = item.brx - item.tlx
             local height = item.bry - item.tly
-            local tlx = clamp(snap(item.tlx + dx), -width, item.parent_w)
-            local tly = clamp(snap(item.tly + dy), -height, item.parent_h)
+            local tlx, tly = item.tlx + dx, item.tly + dy
+            if not op.guides and not free then tlx, tly = snap(tlx), snap(tly) end
+            tlx = clamp(tlx, -width, item.parent_w)
+            tly = clamp(tly, -height, item.parent_h)
             apply_rect(item.elem, item, tlx, tly, tlx + width, tly + height, offset_mode)
         end
     elseif op.kind == "resize" then
@@ -3138,7 +3082,9 @@ end
 
 local function on_key_pressed(key)
     if input_mgr.state.typing then return end
+    if key == "f1" then state.shortcuts = not state.shortcuts; return end
     if key == "escape" then
+        if state.shortcuts then state.shortcuts = false; return end
         if state.open_context then Editor.close_context() else clear_selection() end
         state.pending_reparent = false
         return
@@ -3147,7 +3093,9 @@ local function on_key_pressed(key)
         delete_selection(); return
     end
     if not ctrl_down() then return end
-    if key == "z" then
+    if key == "0" then
+        fit_canvas()
+    elseif key == "z" then
         if shift_down() then redo() else undo() end
     elseif key == "y" then
         redo()
@@ -3325,7 +3273,7 @@ G.pipeline:register('draw', 'ui_editor', function()
     editor_root:draw()
     draw_design_surface()
     draw_selection_overlay()
-    draw_shortcuts()
+    if state.shortcuts then draw_shortcuts() end
     context_root:draw()
 end, 2)
 

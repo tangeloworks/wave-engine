@@ -100,11 +100,6 @@ if G.use_ui_editor then
     G:init_ui_editor()
 end
 
-G.pipeline:register('draw', 'debug', screen_draw(function()
-    G.debug:draw()
-end))
-G.pipeline:disable('draw', 'debug')
-
 G.pipeline:register('draw', 'keyboard_flyout', screen_draw(function()
     if input_mgr.typing and input_mgr.typing.virtual_keyboard and input_mgr.typing.virtual_keyboard.container then
         input_mgr.typing.virtual_keyboard.container:draw()
@@ -208,7 +203,7 @@ G.pipeline:register('draw', 'ratiofin', function()
         accessibility_postprocess.apply_to_canvas(G.canvas, dx, dy, sx, sy)
     else
         -- draw with explicit tiling clamp to avoid sampling past edges
-        G.canvas:setWrap('clampzero', 'clampzero')
+        G.canvas:setWrap('clampzero', 'clampzero', 'clampzero')
         -- Canvas pixels are premultiplied. the regular screen reset uses
         -- alphamultiply for source primitives, which would multiply edge alpha
         -- a second time here and create dark fringes in ratio mode

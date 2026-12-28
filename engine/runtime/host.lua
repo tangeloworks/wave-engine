@@ -1,12 +1,11 @@
 ---@class Program: Object
 ---@field pipeline Pipeline
----@field debug Debug
 local Program = Object:extend()
+local Window = require("engine/runtime/window")
 -- `Program` and `G` are long-standing public compatibility globals.  keep a
 -- single runtime instance, but make the selected project its explicit owner
 _G.Program = Program
 require('engine/runtime/pipeline') ---@type Pipeline|fun(...): Pipeline
-require('engine/runtime/debug')
 require('engine/runtime/settings') ---@type Debug|fun(...): Debug
 
 local function sorted_keys(values)
@@ -86,7 +85,7 @@ end
 
 function Program:globals(project)
     project = project or {}
-    local window = project.window or {}
+    local window = Window.resolve(project)
     local assets = project.assets or {}
     local storage = project.storage or {}
 
@@ -165,7 +164,6 @@ function Program:globals(project)
     self.resize_listeners = {}
 
     self.pipeline         = Pipeline()
-    self.debug            = Debug()
 end
 
 -- project/UI systems subscribe to content dimensions (virtual in 4:3 mode)

@@ -2,6 +2,7 @@ local runtime_coords = runtime_require("coords.lua")
 local authored_color3_to_gpu = runtime_coords.color3_to_gpu
 local SurfaceAppearance = runtime_require("surface_appearance.lua")
 local MaterialRegistry = runtime_require("material_registry.lua")
+local DynamicChunkIndex = runtime_require("dynamic_chunk_index.lua")
 RBX._material_variants = RBX._material_variants
     or runtime_require("material_variants.lua")
 
@@ -115,12 +116,14 @@ function RBX._classify_part_full_material_route(part, renderer)
     return nil, nil, descriptor
 end
 
+-- single returns below are parenthesized on purpose. LuaJIT cannot finish a trace on a
+-- tail call into a builtin, and every tail call counts toward its unroll limit
 local function vector3_build(x, y, z)
-    return setmetatable({
+    return (setmetatable({
         _x = tonumber(x) or 0,
         _y = tonumber(y) or 0,
         _z = tonumber(z) or 0,
-    }, Vector3)
+    }, Vector3))
 end
 
 local function vector3_components(value)
@@ -141,13 +144,13 @@ end
 
 Vector3.__index = function(self, key)
     if key == "x" or key == "X" or key == 1 then
-        return rawget(self, "_x")
+        return (rawget(self, "_x"))
     end
     if key == "y" or key == "Y" or key == 2 then
-        return rawget(self, "_y")
+        return (rawget(self, "_y"))
     end
     if key == "z" or key == "Z" or key == 3 then
-        return rawget(self, "_z")
+        return (rawget(self, "_z"))
     end
     if key == "Magnitude" or key == "magnitude" then
         local cached = rawget(self, "_magnitude")
@@ -170,7 +173,7 @@ Vector3.__index = function(self, key)
         rawset(self, "_unit", unit)
         return unit
     end
-    return rawget(Vector3, key)
+    return (rawget(Vector3, key))
 end
 
 Vector3.__newindex = function()
@@ -178,7 +181,7 @@ Vector3.__newindex = function()
 end
 
 function Vector3.new(x, y, z)
-    return vector3_build(x, y, z)
+    return (vector3_build(x, y, z))
 end
 
 function Vector3:clone()
@@ -200,11 +203,11 @@ function Vector3:Cross(other)
     if ax == nil or bx == nil then
         error("Vector3:Cross expected a Vector3-like value", 2)
     end
-    return vector3_build(
+    return (vector3_build(
         ay * bz - az * by,
         az * bx - ax * bz,
         ax * by - ay * bx
-    )
+    ))
 end
 
 function Vector3:Lerp(other, alpha)
@@ -214,11 +217,11 @@ function Vector3:Lerp(other, alpha)
         error("Vector3:Lerp expected a Vector3-like value", 2)
     end
     local t = tonumber(alpha) or 0
-    return vector3_build(
+    return (vector3_build(
         ax + (bx - ax) * t,
         ay + (by - ay) * t,
         az + (bz - az) * t
-    )
+    ))
 end
 
 function Vector3.__add(a, b)
@@ -227,7 +230,7 @@ function Vector3.__add(a, b)
     if ax == nil or bx == nil then
         error("attempt to perform arithmetic on Vector3 with unsupported value", 2)
     end
-    return vector3_build(ax + bx, ay + by, az + bz)
+    return (vector3_build(ax + bx, ay + by, az + bz))
 end
 
 function Vector3.__sub(a, b)
@@ -236,7 +239,7 @@ function Vector3.__sub(a, b)
     if ax == nil or bx == nil then
         error("attempt to perform arithmetic on Vector3 with unsupported value", 2)
     end
-    return vector3_build(ax - bx, ay - by, az - bz)
+    return (vector3_build(ax - bx, ay - by, az - bz))
 end
 
 function Vector3.__unm(a)
@@ -244,20 +247,20 @@ function Vector3.__unm(a)
     if ax == nil then
         error("attempt to negate unsupported Vector3 value", 2)
     end
-    return vector3_build(-ax, -ay, -az)
+    return (vector3_build(-ax, -ay, -az))
 end
 
 function Vector3.__mul(a, b)
     local ax, ay, az = vector3_components(a)
     local bx, by, bz = vector3_components(b)
     if ax ~= nil and bx ~= nil then
-        return vector3_build(ax * bx, ay * by, az * bz)
+        return (vector3_build(ax * bx, ay * by, az * bz))
     end
     if ax ~= nil and type(b) == "number" then
-        return vector3_build(ax * b, ay * b, az * b)
+        return (vector3_build(ax * b, ay * b, az * b))
     end
     if bx ~= nil and type(a) == "number" then
-        return vector3_build(a * bx, a * by, a * bz)
+        return (vector3_build(a * bx, a * by, a * bz))
     end
     error("attempt to perform arithmetic on Vector3 with unsupported value", 2)
 end
@@ -266,10 +269,10 @@ function Vector3.__div(a, b)
     local ax, ay, az = vector3_components(a)
     local bx, by, bz = vector3_components(b)
     if ax ~= nil and bx ~= nil then
-        return vector3_build(ax / bx, ay / by, az / bz)
+        return (vector3_build(ax / bx, ay / by, az / bz))
     end
     if ax ~= nil and type(b) == "number" then
-        return vector3_build(ax / b, ay / b, az / b)
+        return (vector3_build(ax / b, ay / b, az / b))
     end
     error("attempt to perform arithmetic on Vector3 with unsupported value", 2)
 end
@@ -296,11 +299,11 @@ Color3 = {}
 Color3.__name = "Color3"
 
 local function color3_build(r, g, b)
-    return setmetatable({
+    return (setmetatable({
         _r = tonumber(r) or 0,
         _g = tonumber(g) or 0,
         _b = tonumber(b) or 0,
-    }, Color3)
+    }, Color3))
 end
 
 local function color3_components(value)
@@ -321,15 +324,15 @@ end
 
 Color3.__index = function(self, key)
     if key == "r" or key == "R" or key == 1 then
-        return rawget(self, "_r")
+        return (rawget(self, "_r"))
     end
     if key == "g" or key == "G" or key == 2 then
-        return rawget(self, "_g")
+        return (rawget(self, "_g"))
     end
     if key == "b" or key == "B" or key == 3 then
-        return rawget(self, "_b")
+        return (rawget(self, "_b"))
     end
-    return rawget(Color3, key)
+    return (rawget(Color3, key))
 end
 
 Color3.__newindex = function()
@@ -406,7 +409,7 @@ CFrame.__name = "CFrame"
 local cframe_builtin_mul
 
 local function cframe_from_matrix_numbers(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
-    return setmetatable({
+    return (setmetatable({
         _x = tonumber(x) or 0,
         _y = tonumber(y) or 0,
         _z = tonumber(z) or 0,
@@ -419,7 +422,7 @@ local function cframe_from_matrix_numbers(x, y, z, r00, r01, r02, r10, r11, r12,
         _r20 = tonumber(r20) or 0,
         _r21 = tonumber(r21) or 0,
         _r22 = tonumber(r22) or 1,
-    }, CFrame)
+    }, CFrame))
 end
 
 local function cframe_position_components(value)
@@ -459,7 +462,7 @@ local cframe_component_key = {
 CFrame.__index = function(self, key)
     local component = cframe_component_key[key]
     if component then
-        return rawget(self, component)
+        return (rawget(self, component))
     end
     if key == "Position" or key == "p" then
         local cached = rawget(self, "_position")
@@ -497,7 +500,7 @@ CFrame.__index = function(self, key)
         rawset(self, "_look_vector", look)
         return look
     end
-    return rawget(CFrame, key)
+    return (rawget(CFrame, key))
 end
 
 CFrame.__newindex = function()
@@ -506,16 +509,16 @@ end
 
 function CFrame.new(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
     if type(x) == "table" and type(y) == "table" then
-        return CFrame.lookAt(x, y)
+        return (CFrame.lookAt(x, y))
     end
     if type(x) == "table" then
         local px, py, pz = cframe_position_components(x)
-        return cframe_from_matrix_numbers(px or 0, py or 0, pz or 0)
+        return (cframe_from_matrix_numbers(px or 0, py or 0, pz or 0))
     end
     if r00 ~= nil then
-        return cframe_from_matrix_numbers(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
+        return (cframe_from_matrix_numbers(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22))
     end
-    return cframe_from_matrix_numbers(x, y, z)
+    return (cframe_from_matrix_numbers(x, y, z))
 end
 
 function CFrame.fromMatrix(position, right_vector, up_vector, back_vector)
@@ -526,12 +529,12 @@ function CFrame.fromMatrix(position, right_vector, up_vector, back_vector)
     if bx == nil then
         bx, by, bz = cross(rx or 1, ry or 0, rz or 0, ux or 0, uy or 1, uz or 0)
     end
-    return cframe_from_matrix_numbers(
+    return (cframe_from_matrix_numbers(
         x or 0, y or 0, z or 0,
         rx or 1, ux or 0, bx or 0,
         ry or 0, uy or 1, by or 0,
         rz or 0, uz or 0, bz or 1
-    )
+    ))
 end
 
 function CFrame.lookAt(at, look_at, up)
@@ -549,12 +552,12 @@ function CFrame.lookAt(at, look_at, up)
         rx, ry, rz = normalize_or_fallback(fallback_x, fallback_y, fallback_z, 1, 0, 0)
     end
     local ux, uy, uz = cross(rx, ry, rz, lx, ly, lz)
-    return cframe_from_matrix_numbers(
+    return (cframe_from_matrix_numbers(
         x, y, z,
         rx, ux, -lx,
         ry, uy, -ly,
         rz, uz, -lz
-    )
+    ))
 end
 
 function CFrame.Angles(rx, ry, rz)
@@ -585,33 +588,56 @@ function CFrame.Angles(rx, ry, rz)
     local r20 = 0 * cy + sx * 0 + cx * (-sy)
     local r21 = 0 * 0 + sx * 1 + cx * 0
     local r22 = 0 * sy + sx * 0 + cx * cy
-    return cframe_from_matrix_numbers(
+    return (cframe_from_matrix_numbers(
         x + r00 * 0 + r01 * 0 + r02 * 0,
         y + r10 * 0 + r11 * 0 + r12 * 0,
         z + r20 * 0 + r21 * 0 + r22 * 0,
         r00 * cz + r01 * sz + r02 * 0, r00 * (-sz) + r01 * cz + r02 * 0, r00 * 0 + r01 * 0 + r02 * 1,
         r10 * cz + r11 * sz + r12 * 0, r10 * (-sz) + r11 * cz + r12 * 0, r10 * 0 + r11 * 0 + r12 * 1,
         r20 * cz + r21 * sz + r22 * 0, r20 * (-sz) + r21 * cz + r22 * 0, r20 * 0 + r21 * 0 + r22 * 1
-    )
+    ))
 end
 
 function CFrame.from_matrix(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
-    return cframe_from_matrix_numbers(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
+    return (cframe_from_matrix_numbers(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22))
 end
 
 function CFrame.from_look_vector(x, y, z, look_x, look_y, look_z, up_x, up_y, up_z)
     -- deprecated, use CFrame.lookAt
     local at = vector3_build(x, y, z)
     local target = vector3_build((x or 0) + (look_x or 0), (y or 0) + (look_y or 0), (z or 0) + (look_z or -1))
-    return CFrame.lookAt(at, target, vector3_build(up_x or 0, up_y or 1, up_z or 0))
+    return (CFrame.lookAt(at, target, vector3_build(up_x or 0, up_y or 1, up_z or 0)))
 end
 
 function CFrame.fromMatrixNumbers(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
-    return cframe_from_matrix_numbers(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
+    return (cframe_from_matrix_numbers(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22))
 end
 
 function CFrame:clone()
     return self
+end
+
+-- a sum of two nans keeps the first, and compiled code may swap its operands. so the
+-- interpreter computes every product with a nan in it, in the order written here
+local cframe_mul_nan
+do
+    local rows = { { "_x", "_r00", "_r01", "_r02" }, { "_y", "_r10", "_r11", "_r12" }, { "_z", "_r20", "_r21", "_r22" } }
+    function cframe_mul_nan(a, b)
+        local out = {}
+        for row = 1, 3 do
+            local lanes = rows[row]
+            local a0, a1, a2 = rawget(a, lanes[2]), rawget(a, lanes[3]), rawget(a, lanes[4])
+            out[row] = rawget(a, lanes[1]) + a0 * rawget(b, "_x") + a1 * rawget(b, "_y") + a2 * rawget(b, "_z")
+            for column = 2, 4 do
+                out[row * 3 + column - 1] = a0 * rawget(b, rows[1][column])
+                    + a1 * rawget(b, rows[2][column]) + a2 * rawget(b, rows[3][column])
+            end
+        end
+        return (cframe_from_matrix_numbers(unpack(out, 1, 12)))
+    end
+    if type(jit) == "table" then
+        jit.off(cframe_mul_nan)
+    end
 end
 
 local function cframe_mul_cframe(a, b)
@@ -626,19 +652,20 @@ local function cframe_mul_cframe(a, b)
     local tx = ax + a00 * bx + a01 * by + a02 * bz
     local ty = ay + a10 * bx + a11 * by + a12 * bz
     local tz = az + a20 * bx + a21 * by + a22 * bz
-
-    return cframe_from_matrix_numbers(
-        tx, ty, tz,
-        a00 * b00 + a01 * b10 + a02 * b20,
-        a00 * b01 + a01 * b11 + a02 * b21,
-        a00 * b02 + a01 * b12 + a02 * b22,
-        a10 * b00 + a11 * b10 + a12 * b20,
-        a10 * b01 + a11 * b11 + a12 * b21,
-        a10 * b02 + a11 * b12 + a12 * b22,
-        a20 * b00 + a21 * b10 + a22 * b20,
-        a20 * b01 + a21 * b11 + a22 * b21,
-        a20 * b02 + a21 * b12 + a22 * b22
-    )
+    local r00 = a00 * b00 + a01 * b10 + a02 * b20
+    local r01 = a00 * b01 + a01 * b11 + a02 * b21
+    local r02 = a00 * b02 + a01 * b12 + a02 * b22
+    local r10 = a10 * b00 + a11 * b10 + a12 * b20
+    local r11 = a10 * b01 + a11 * b11 + a12 * b21
+    local r12 = a10 * b02 + a11 * b12 + a12 * b22
+    local r20 = a20 * b00 + a21 * b10 + a22 * b20
+    local r21 = a20 * b01 + a21 * b11 + a22 * b21
+    local r22 = a20 * b02 + a21 * b12 + a22 * b22
+    local sum = tx + ty + tz + r00 + r01 + r02 + r10 + r11 + r12 + r20 + r21 + r22
+    if sum ~= sum then
+        return (cframe_mul_nan(a, b))
+    end
+    return (cframe_from_matrix_numbers(tx, ty, tz, r00, r01, r02, r10, r11, r12, r20, r21, r22))
 end
 
 local function cframe_mul_vector(a, b)
@@ -646,7 +673,12 @@ local function cframe_mul_vector(a, b)
     local x = rawget(a, "_x") + rawget(a, "_r00") * bx + rawget(a, "_r01") * by + rawget(a, "_r02") * bz
     local y = rawget(a, "_y") + rawget(a, "_r10") * bx + rawget(a, "_r11") * by + rawget(a, "_r12") * bz
     local z = rawget(a, "_z") + rawget(a, "_r20") * bx + rawget(a, "_r21") * by + rawget(a, "_r22") * bz
-    return vector3_build(x, y, z)
+    local sum = x + y + z
+    if sum ~= sum then
+        local moved = cframe_mul_nan(a, cframe_from_matrix_numbers(bx, by, bz))
+        x, y, z = rawget(moved, "_x"), rawget(moved, "_y"), rawget(moved, "_z")
+    end
+    return (vector3_build(x, y, z))
 end
 
 function CFrame.__mul(a, b)
@@ -654,12 +686,12 @@ function CFrame.__mul(a, b)
         error("left operand must be CFrame", 2)
     end
     if getmetatable(b) == CFrame then
-        return cframe_mul_cframe(a, b)
+        return (cframe_mul_cframe(a, b))
     end
     if type(b) == "table" then
         local bx, by, bz = vector3_components(b)
         if bx ~= nil and by ~= nil and bz ~= nil then
-            return cframe_mul_vector(a, b)
+            return (cframe_mul_vector(a, b))
         end
     end
     error("attempt to multiply CFrame with unsupported value", 2)
@@ -671,14 +703,14 @@ function CFrame.__add(a, b)
     if getmetatable(a) ~= CFrame or bx == nil then
         error("attempt to add CFrame with unsupported value", 2)
     end
-    return cframe_from_matrix_numbers(
+    return (cframe_from_matrix_numbers(
         rawget(a, "_x") + bx,
         rawget(a, "_y") + by,
         rawget(a, "_z") + bz,
         rawget(a, "_r00"), rawget(a, "_r01"), rawget(a, "_r02"),
         rawget(a, "_r10"), rawget(a, "_r11"), rawget(a, "_r12"),
         rawget(a, "_r20"), rawget(a, "_r21"), rawget(a, "_r22")
-    )
+    ))
 end
 
 function CFrame.__sub(a, b)
@@ -740,32 +772,32 @@ function CFrame.fromAxisAngle(axis, angle)
     local c = math.cos(angle)
     local s = math.sin(angle)
     local t = 1 - c
-    return cframe_from_matrix_numbers(0, 0, 0,
+    return (cframe_from_matrix_numbers(0, 0, 0,
         t * ax * ax + c,      t * ax * ay - s * az, t * ax * az + s * ay,
         t * ax * ay + s * az, t * ay * ay + c,      t * ay * az - s * ax,
-        t * ax * az - s * ay, t * ay * az + s * ax, t * az * az + c)
+        t * ax * az - s * ay, t * ay * az + s * ax, t * az * az + c))
 end
 
 function CFrame:VectorToWorldSpace(v)
     local vx, vy, vz = vector3_components(v)
     vx, vy, vz = vx or 0, vy or 0, vz or 0
-    return vector3_build(
+    return (vector3_build(
         rawget(self, "_r00") * vx + rawget(self, "_r01") * vy + rawget(self, "_r02") * vz,
         rawget(self, "_r10") * vx + rawget(self, "_r11") * vy + rawget(self, "_r12") * vz,
-        rawget(self, "_r20") * vx + rawget(self, "_r21") * vy + rawget(self, "_r22") * vz)
+        rawget(self, "_r20") * vx + rawget(self, "_r21") * vy + rawget(self, "_r22") * vz))
 end
 
 function CFrame:VectorToObjectSpace(v)
     local vx, vy, vz = vector3_components(v)
     vx, vy, vz = vx or 0, vy or 0, vz or 0
-    return vector3_build(
+    return (vector3_build(
         rawget(self, "_r00") * vx + rawget(self, "_r10") * vy + rawget(self, "_r20") * vz,
         rawget(self, "_r01") * vx + rawget(self, "_r11") * vy + rawget(self, "_r21") * vz,
-        rawget(self, "_r02") * vx + rawget(self, "_r12") * vy + rawget(self, "_r22") * vz)
+        rawget(self, "_r02") * vx + rawget(self, "_r12") * vy + rawget(self, "_r22") * vz))
 end
 
 function CFrame:PointToWorldSpace(v)
-    return cframe_mul_vector(self, v)
+    return (cframe_mul_vector(self, v))
 end
 
 function CFrame:PointToObjectSpace(v)
@@ -773,10 +805,10 @@ function CFrame:PointToObjectSpace(v)
     vx = (vx or 0) - rawget(self, "_x")
     vy = (vy or 0) - rawget(self, "_y")
     vz = (vz or 0) - rawget(self, "_z")
-    return vector3_build(
+    return (vector3_build(
         rawget(self, "_r00") * vx + rawget(self, "_r10") * vy + rawget(self, "_r20") * vz,
         rawget(self, "_r01") * vx + rawget(self, "_r11") * vy + rawget(self, "_r21") * vz,
-        rawget(self, "_r02") * vx + rawget(self, "_r12") * vy + rawget(self, "_r22") * vz)
+        rawget(self, "_r02") * vx + rawget(self, "_r12") * vy + rawget(self, "_r22") * vz))
 end
 
 function CFrame:Inverse()
@@ -784,25 +816,25 @@ function CFrame:Inverse()
     local r10, r11, r12 = rawget(self, "_r10"), rawget(self, "_r11"), rawget(self, "_r12")
     local r20, r21, r22 = rawget(self, "_r20"), rawget(self, "_r21"), rawget(self, "_r22")
     local x, y, z = rawget(self, "_x"), rawget(self, "_y"), rawget(self, "_z")
-    return cframe_from_matrix_numbers(
+    return (cframe_from_matrix_numbers(
         -(r00 * x + r10 * y + r20 * z),
         -(r01 * x + r11 * y + r21 * z),
         -(r02 * x + r12 * y + r22 * z),
         r00, r10, r20,
         r01, r11, r21,
-        r02, r12, r22)
+        r02, r12, r22))
 end
 
 CFrame.__unm = function(a)
-    return a:Inverse()
+    return (a:Inverse())
 end
 
 function CFrame:ToWorldSpace(cf)
-    return cframe_mul_cframe(self, cf)
+    return (cframe_mul_cframe(self, cf))
 end
 
 function CFrame:ToObjectSpace(cf)
-    return cframe_mul_cframe(self:Inverse(), cf)
+    return (cframe_mul_cframe(self:Inverse(), cf))
 end
 
 -- returns w,x,y,z
@@ -863,10 +895,10 @@ function CFrame:Lerp(other, alpha)
     local xx, yy, zz = qx * qx, qy * qy, qz * qz
     local xy, xz, yz = qx * qy, qx * qz, qy * qz
     local wx, wy, wz = qw * qx, qw * qy, qw * qz
-    return cframe_from_matrix_numbers(px, py, pz,
+    return (cframe_from_matrix_numbers(px, py, pz,
         1 - 2 * (yy + zz), 2 * (xy - wz),     2 * (xz + wy),
         2 * (xy + wz),     1 - 2 * (xx + zz), 2 * (yz - wx),
-        2 * (xz - wy),     2 * (yz + wx),     1 - 2 * (xx + yy))
+        2 * (xz - wy),     2 * (yz + wx),     1 - 2 * (xx + yy)))
 end
 
 CFrame.identity = cframe_from_matrix_numbers(0, 0, 0)
@@ -1219,13 +1251,13 @@ RaycastResult.__index = function(self, k)
     return RaycastResult[k]
 end
 function RaycastResult._new(instance, px, py, pz, nx, ny, nz, distance, material)
-    return setmetatable({
+    return (setmetatable({
         Instance = instance,
         _px = px, _py = py, _pz = pz,
         _nx = nx, _ny = ny, _nz = nz,
         Distance = distance,
         Material = material,
-    }, RaycastResult)
+    }, RaycastResult))
 end
 RBX.RaycastResult = RaycastResult
 
@@ -2691,6 +2723,59 @@ end
 
 local function sort_textured_draw_items(items)
     table.sort(items, textured_batch_less)
+end
+
+-- string keys and sort tokens do not form one order when a list mixes them
+local function textured_batch_strictly_before(a, b)
+    return a.state_sort_variant_order ~= nil and b.state_sort_variant_order ~= nil
+        and textured_batch_less(a, b)
+end
+
+-- table.sort(items, less) without the sort when it can only repeat the last result:
+-- the same items arrive in the same order and each still sorts strictly before the next
+function RBX:_sort_draw_items(name, items, less, strictly_before)
+    local orders = self._draw_item_orders
+    if not orders then
+        orders = {}
+        self._draw_item_orders = orders
+    end
+    local order = orders[name]
+    if not order then
+        order = { input = {}, output = {} }
+        orders[name] = order
+    end
+    local input, output, count = order.input, order.output, #items
+    local same = order.count == count
+    order.count = nil
+    for index = 1, count do
+        local item = items[index]
+        if input[index] ~= item then
+            input[index] = item
+            same = false
+        end
+    end
+    if same then
+        for index = 2, count do
+            if not strictly_before(output[index - 1], output[index]) then
+                same = false
+                break
+            end
+        end
+    end
+    if same then
+        for index = 1, count do
+            items[index] = output[index]
+        end
+    else
+        table.sort(items, less)
+        for index = 1, count do
+            output[index] = items[index]
+        end
+        for index = #input, count + 1, -1 do
+            input[index], output[index] = nil, nil
+        end
+    end
+    order.count = count
 end
 
 local function opaque_candidate_less(a, b)
@@ -4835,7 +4920,7 @@ function unindex_runtime_part_core_handle(renderer, part)
 end
 
 local function runtime_part_position_get(_, part)
-    return cached_runtime_vector3(part, "Position", part.CFrame.x, part.CFrame.y, part.CFrame.z)
+    return (cached_runtime_vector3(part, "Position", part.CFrame.x, part.CFrame.y, part.CFrame.z))
 end
 
 local function runtime_part_cframe_get(_, part)
@@ -4843,11 +4928,11 @@ local function runtime_part_cframe_get(_, part)
 end
 
 local function runtime_part_size_get(_, part)
-    return cached_runtime_vector3(part, "Size", part.Size.x, part.Size.y, part.Size.z)
+    return (cached_runtime_vector3(part, "Size", part.Size.x, part.Size.y, part.Size.z))
 end
 
 local function runtime_part_color_get(_, part)
-    return cached_runtime_color3(part, "Color", part.Color.r, part.Color.g, part.Color.b)
+    return (cached_runtime_color3(part, "Color", part.Color.r, part.Color.g, part.Color.b))
 end
 
 local function runtime_part_brick_color_get(_, part)
@@ -4870,17 +4955,17 @@ end
 
 local function runtime_part_assembly_center_of_mass_get(_, part)
     local value = part.AssemblyCenterOfMass or part.CFrame.Position
-    return cached_runtime_vector3(part, "AssemblyCenterOfMass", value.x or value.X, value.y or value.Y, value.z or value.Z)
+    return (cached_runtime_vector3(part, "AssemblyCenterOfMass", value.x or value.X, value.y or value.Y, value.z or value.Z))
 end
 
 local function runtime_part_linear_velocity_get(_, part, descriptor)
     local value = part.AssemblyLinearVelocity or part.Velocity or Vector3.zero
-    return cached_runtime_vector3(part, descriptor.name, value.x or value.X, value.y or value.Y, value.z or value.Z)
+    return (cached_runtime_vector3(part, descriptor.name, value.x or value.X, value.y or value.Y, value.z or value.Z))
 end
 
 local function runtime_part_angular_velocity_get(_, part, descriptor)
     local value = part.AssemblyAngularVelocity or part.RotVelocity or Vector3.zero
-    return cached_runtime_vector3(part, descriptor.name, value.x or value.X, value.y or value.Y, value.z or value.Z)
+    return (cached_runtime_vector3(part, descriptor.name, value.x or value.X, value.y or value.Y, value.z or value.Z))
 end
 
 local function runtime_part_assembly_root_part_get(renderer, part)
@@ -5473,7 +5558,7 @@ function get_runtime_part_property_value(renderer, part, key)
     end
     local descriptor = get_runtime_part_property_descriptor(part.ClassName, key)
     if descriptor and descriptor.get then
-        return descriptor.get(renderer, part, descriptor)
+        return (descriptor.get(renderer, part, descriptor))
     end
     return nil
 end
@@ -6126,7 +6211,6 @@ function RBX:_create_scene_chunk(key, grid_x, grid_y, grid_z)
         static_cube_mesh = nil,
         has_opaque_geometry = false,
         has_transparent_geometry = false,
-        visible_revision = 0,
     }
 end
 
@@ -7745,6 +7829,8 @@ function RBX:_discard_settled_merge_pending(reason, release_backend,
     pending.chunk = nil
     pending.cancel_reason = reason or "cancelled"
     self._settled_merge_pending = nil
+    -- the plan shares the groups emptied above
+    self._settled_merge_plan = nil
     self._settled_merge_cancel_count =
         (self._settled_merge_cancel_count or 0) + 1
     self._settled_merge_last_cancel_reason = pending.cancel_reason
@@ -8367,6 +8453,32 @@ function RBX:_refresh_dynamic_chunk_cube_fallbacks(dynamic_chunks)
     return refreshed
 end
 
+-- true while the batch already holds exactly these rows. a move rewrites its row in
+-- place, so only the values can tell
+function RBX._batch_holds_rows(batch, rows, count)
+    local kept = batch.instance_rows
+    if not kept then
+        kept = {}
+        batch.instance_rows = kept
+    end
+    local current = kept.count == count and batch.instance_count == count
+    -- set again once the new rows are uploaded
+    kept.count = nil
+    local offset = 0
+    for index = 1, count do
+        local row = rows[index]
+        for lane = 1, 24 do
+            local value, old = row[lane], kept[offset + lane]
+            if value ~= old or value == 0 and 1 / value ~= 1 / old then
+                kept[offset + lane] = value
+                current = false
+            end
+        end
+        offset = offset + 24
+    end
+    return current
+end
+
 -- dynamic twin of _build_mega_cube_draw: all moving cubes in one instanced buffer (1 draw);
 -- over-allocated + reused via setVertices so a move is repack+upload, not newmesh
 function RBX:_build_dynamic_mega_cube_draw(dynamic_chunks)
@@ -8393,19 +8505,26 @@ function RBX:_build_dynamic_mega_cube_draw(dynamic_chunks)
     local scratch = self._mega_dynamic_scratch or {}
     self._mega_dynamic_scratch = scratch
     local total = 0
-    for i = 1, #dynamic_chunks do
-        local chunk = dynamic_chunks[i]
-        if chunk and chunk.dynamic_chunk == true then
-            local ci = chunk.cube_instances
-            if ci then
-                for j = 1, #ci do
-                    total = total + 1
-                    scratch[total] = ci[j]
+    local index = DynamicChunkIndex.of(self, dynamic_chunks)
+    if index and self._mega_dynamic_scratch_index == index then
+        -- a move rewrites its row in place, the gathered rows are still the same tables
+        total = #scratch
+    else
+        for i = 1, #dynamic_chunks do
+            local chunk = dynamic_chunks[i]
+            if chunk and chunk.dynamic_chunk == true then
+                local ci = chunk.cube_instances
+                if ci then
+                    for j = 1, #ci do
+                        total = total + 1
+                        scratch[total] = ci[j]
+                    end
                 end
             end
         end
+        for k = #scratch, total + 1, -1 do scratch[k] = nil end
+        self._mega_dynamic_scratch_index = index
     end
-    for k = #scratch, total + 1, -1 do scratch[k] = nil end
     local closed_primitive_handedness =
         RBX._summarize_closed_primitive_instance_rows(scratch)
     self._mega_dynamic_cube_handedness =
@@ -8442,15 +8561,18 @@ function RBX:_build_dynamic_mega_cube_draw(dynamic_chunks)
         local batch = self._mega_dynamic_cube_batch
         local ok, update_error = true, nil
         if batch and not batch.released then
-            ok, update_error = pcall(
-                self._render_backend.update_opaque_batch,
-                self._render_backend, batch, scratch, total)
+            if not RBX._batch_holds_rows(batch, scratch, total) then
+                ok, update_error = pcall(
+                    self._render_backend.update_opaque_batch,
+                    self._render_backend, batch, scratch, total)
+            end
         else
             batch = self:_create_menori_cube_batch(scratch, alloc)
             ok = batch ~= nil
         end
 
         if ok and batch then
+            if batch.instance_rows then batch.instance_rows.count = total end
             batch.closed_primitive_handedness =
                 closed_primitive_handedness
             batch.batch_key = self._mega_dynamic_cube_batch_key
@@ -8731,12 +8853,20 @@ local SCENE_FRAME_PACKET_STATE_FIELDS = {
     "_opaque_base_textured_batches_buffer",
     "_surface_gui_overlay_batches_buffer",
     "_decal_overlay_textured_batches_buffer",
+    "_clipped_textures",
+    "_clipped_overlays",
     "_transparent_surface_gui_items_buffer",
     "_transparent_regular_items_buffer",
     "_local_light_cluster_visible_count_scratch",
     "_local_light_cluster_visible_order_valid_scratch",
     "_local_light_cluster_visible_last_source_order_scratch",
     "_local_light_cluster_emitted_scratch",
+    "_opaque_local_light_orders",
+    "_draw_item_orders",
+    "_mega_color_culls",
+    "_dynamic_chunk_index",
+    "_mega_dynamic_scratch_index",
+    "_settled_merge_keep_index",
 }
 
 -- draw packets intentionally retain composed arrays between steady frames
@@ -10077,7 +10207,6 @@ function RBX:_update_visible_scene()
                 end
                 visible_opaque_chunk_count = visible_opaque_chunk_count + 1
                 visible_opaque_chunks[visible_opaque_chunk_count] = chunk
-                chunk.visible_revision = self._scene_revision
                 if chunk.bounds then
                     expand_bounds_with_bounds(visible_scene_bounds, chunk.bounds)
                 end
@@ -10370,7 +10499,6 @@ function RBX:_update_visible_scene()
             end
             visible_opaque_chunk_count = visible_opaque_chunk_count + 1
             visible_opaque_chunks[visible_opaque_chunk_count] = chunk
-            chunk.visible_revision = self._scene_revision
             if chunk.bounds then
                 expand_bounds_with_bounds(visible_scene_bounds, chunk.bounds)
             end
@@ -10648,12 +10776,18 @@ function RBX:_append_dynamic_chunks_to_visible(dynamic_chunks, bounds_accum, bas
     local static_draw = self._visible_static_draw_items
     local transparent = self._visible_transparent_draw_items
     local sig = base_signature or 0
-    local rev = self._visible_scene_revision or 0
     dynamic_chunks = dynamic_chunks or {}
     -- restored static lists are already sorted, re-sort only if dynamics actually appended
     local textured_count_before = #textured
     local overlay_count_before = #overlay
-    for i = 1, #dynamic_chunks do
+    local transparent_count_before = #transparent
+    local appended = DynamicChunkIndex.append_visible(self, dynamic_chunks, bounds_accum)
+    if appended then
+        for i = transparent_count_before + 1, #transparent do
+            sig = (sig + get_transparent_item_signature(transparent[i])) % VISIBLE_SIGNATURE_MOD
+        end
+    end
+    for i = 1, appended and 0 or #dynamic_chunks do
         local chunk = dynamic_chunks[i]
         if chunk then
             local hidden = chunk._animation_visibility_hidden == true
@@ -10677,7 +10811,6 @@ function RBX:_append_dynamic_chunks_to_visible(dynamic_chunks, bounds_accum, bas
             if not culled then
             if chunk.has_opaque_geometry then
                 opaque[#opaque + 1] = chunk
-                chunk.visible_revision = rev
                 local items = chunk.opaque_static_draw_items
                 if items then for j = 1, #items do static_draw[#static_draw + 1] = items[j] end end
                 local tb = chunk.textured_batches
@@ -10714,10 +10847,12 @@ function RBX:_append_dynamic_chunks_to_visible(dynamic_chunks, bounds_accum, bas
         end
     end
     if #textured > textured_count_before then
-        sort_textured_draw_items(textured)
+        self:_sort_draw_items("textured", textured,
+            textured_batch_less, textured_batch_strictly_before)
     end
     if #overlay > overlay_count_before then
-        sort_textured_draw_items(overlay)
+        self:_sort_draw_items("overlay", overlay,
+            textured_batch_less, textured_batch_strictly_before)
     end
     -- group bounds keep depth-clip from clipping them (same union as full cull)
     if bounds_accum then
@@ -10879,6 +11014,7 @@ function RBX:_unlink_dynamic_scene_chunk(chunk, key)
                 table.remove(dynamic_chunks, i)
             end
         end
+        renderer._dynamic_chunk_index = nil
         renderer:_build_dynamic_mega_cube_draw(dynamic_chunks)
     end
     renderer:_invalidate_dynamic_visible_cache()
@@ -10932,6 +11068,7 @@ function RBX:_restore_parked_dynamic_scene_chunk_for_part(part)
     local dynamic_chunks = self._scene_dynamic_chunks or {}
     self._scene_dynamic_chunks = dynamic_chunks
     dynamic_chunks[#dynamic_chunks + 1] = chunk
+    self._dynamic_chunk_index = nil
     self:_build_dynamic_mega_cube_draw(dynamic_chunks)
     self:_invalidate_dynamic_visible_cache()
     return true
@@ -12309,6 +12446,51 @@ function RBX:_capture_dynamic_chunk_fast_bake(chunk, part)
     end
 end
 
+do
+    local function extents_by_corner(
+            m00, m01, m02, m10, m11, m12, m20, m21, m22, tx, ty, tz,
+            x0, x1, y0, y1, z0, z1)
+        local min_x, min_y, min_z = math.huge, math.huge, math.huge
+        local max_x, max_y, max_z = -math.huge, -math.huge, -math.huge
+        for corner = 0, 7 do
+            local cx = corner % 2 < 1 and x0 or x1
+            local cy = corner % 4 < 2 and y0 or y1
+            local cz = corner < 4 and z0 or z1
+            local wx = m00 * cx + m01 * cy + m02 * cz + tx
+            local wy = m10 * cx + m11 * cy + m12 * cz + ty
+            local wz = m20 * cx + m21 * cy + m22 * cz + tz
+            if wx < min_x then min_x = wx end
+            if wy < min_y then min_y = wy end
+            if wz < min_z then min_z = wz end
+            if wx > max_x then max_x = wx end
+            if wy > max_y then max_y = wy end
+            if wz > max_z then max_z = wz end
+        end
+        return min_x, min_y, min_z, max_x, max_y, max_z
+    end
+
+    -- the extreme corner is the sum of the extreme products, see transform_bounds_exact.
+    -- a zero, nan or infinity depends on the corner order
+    function RBX._moved_box_extents(
+            m00, m01, m02, m10, m11, m12, m20, m21, m22, tx, ty, tz,
+            x0, x1, y0, y1, z0, z1)
+        local min_x = math.min(m00 * x0, m00 * x1) + math.min(m01 * y0, m01 * y1) + math.min(m02 * z0, m02 * z1) + tx
+        local min_y = math.min(m10 * x0, m10 * x1) + math.min(m11 * y0, m11 * y1) + math.min(m12 * z0, m12 * z1) + ty
+        local min_z = math.min(m20 * x0, m20 * x1) + math.min(m21 * y0, m21 * y1) + math.min(m22 * z0, m22 * z1) + tz
+        local max_x = math.max(m00 * x0, m00 * x1) + math.max(m01 * y0, m01 * y1) + math.max(m02 * z0, m02 * z1) + tx
+        local max_y = math.max(m10 * x0, m10 * x1) + math.max(m11 * y0, m11 * y1) + math.max(m12 * z0, m12 * z1) + ty
+        local max_z = math.max(m20 * x0, m20 * x1) + math.max(m21 * y0, m21 * y1) + math.max(m22 * z0, m22 * z1) + tz
+        local sum = max_x - min_x + (max_y - min_y) + (max_z - min_z) + (x1 - x0) + (y1 - y0) + (z1 - z0)
+            + m00 + m01 + m02 + m10 + m11 + m12 + m20 + m21 + m22
+        if sum - sum ~= 0 or not (math.abs(min_x * min_y * min_z * max_x * max_y * max_z) > 0) then
+            return extents_by_corner(
+                m00, m01, m02, m10, m11, m12, m20, m21, m22, tx, ty, tz,
+                x0, x1, y0, y1, z0, z1)
+        end
+        return min_x, min_y, min_z, max_x, max_y, max_z
+    end
+end
+
 -- moved single-part chunk: re-transform snapshot by rigid delta (baked pose vs current), upload
 -- via bytedata, move bounds. false = caller falls back to full re-bake
 function RBX:_fast_rebake_dynamic_chunk(chunk, part)
@@ -12426,6 +12608,13 @@ function RBX:_fast_rebake_dynamic_chunk(chunk, part)
         self._rigid_chunk_pose_update_count=(self._rigid_chunk_pose_update_count or 0)+1
     end
 
+    -- move aabb rigidly: min/max of the 8 transformed baked corners. done ahead of the
+    -- loop, its exit trace cannot be compiled while it still needs the whole matrix
+    local min_x, min_y, min_z, max_x, max_y, max_z = RBX._moved_box_extents(
+        m00, m01, m02, m10, m11, m12, m20, m21, m22, tx, ty, tz,
+        fast.base_min_x, fast.base_max_x, fast.base_min_y, fast.base_max_y,
+        fast.base_min_z, fast.base_max_z)
+
     local snapshots = fast.snapshots
     local shadow_array_vertices = not pose and require('engine/graphics/rbx/runtime/shadow_array')
     for i = 1, #snapshots do
@@ -12495,24 +12684,7 @@ function RBX:_fast_rebake_dynamic_chunk(chunk, part)
         end
     end
 
-    -- move aabb rigidly: transform 8 baked corners, take min/max
     local bounds = chunk.bounds or {}
-    local min_x, min_y, min_z = math.huge, math.huge, math.huge
-    local max_x, max_y, max_z = -math.huge, -math.huge, -math.huge
-    for corner = 0, 7 do
-        local cx = (corner % 2 == 0) and fast.base_min_x or fast.base_max_x
-        local cy = (math.floor(corner / 2) % 2 == 0) and fast.base_min_y or fast.base_max_y
-        local cz = (math.floor(corner / 4) % 2 == 0) and fast.base_min_z or fast.base_max_z
-        local wx = m00 * cx + m01 * cy + m02 * cz + tx
-        local wy = m10 * cx + m11 * cy + m12 * cz + ty
-        local wz = m20 * cx + m21 * cy + m22 * cz + tz
-        if wx < min_x then min_x = wx end
-        if wy < min_y then min_y = wy end
-        if wz < min_z then min_z = wz end
-        if wx > max_x then max_x = wx end
-        if wy > max_y then max_y = wy end
-        if wz > max_z then max_z = wz end
-    end
     bounds.min_x, bounds.min_y, bounds.min_z = min_x, min_y, min_z
     bounds.max_x, bounds.max_y, bounds.max_z = max_x, max_y, max_z
     chunk.bounds = finalize_bounds(bounds)
@@ -12785,6 +12957,7 @@ end
 
 local function settled_merge_members_equal(a, b)
     if type(a) ~= "table" or type(b) ~= "table" then return false end
+    if a == b then return true end
     local count_a, count_b = 0, 0
     for id, token in pairs(a) do
         count_a = count_a + 1
@@ -12794,6 +12967,8 @@ local function settled_merge_members_equal(a, b)
     return count_a == count_b
 end
 
+-- a block, because this chunk is close to LuaJIT's limit of 200 locals
+do
 local function settled_chunk_has_surface_gui(chunk)
     for _, list in pairs({
         chunk and chunk.textured_batches,
@@ -12813,6 +12988,8 @@ end
 local function settled_record_draw_metrics(renderer, chunk)
     local vertex_count, draw_count, batch_key_count = 0, 0, 0
     local batch_keys = {}
+    -- vertex count and key of every draw, for settled_draw_metrics_current
+    local draws = {}
     local shared_pack, shared_payload = nil, nil
     local local_lights_active = renderer.enable_local_lights ~= false
         and (tonumber(renderer.local_light_count) or 0) > 0
@@ -12832,6 +13009,8 @@ local function settled_record_draw_metrics(renderer, chunk)
             end
             vertex_count = vertex_count + count
             draw_count = draw_count + 1
+            draws[draw_count * 2 - 1] = item.vertex_count
+            draws[draw_count * 2] = item.key or item.uniform_state_key or index
             local key = tostring(pass_index) .. "|"
                 .. tostring(item.key or item.uniform_state_key or index)
             if not batch_keys[key] then
@@ -12855,6 +13034,8 @@ local function settled_record_draw_metrics(renderer, chunk)
     return {
         vertex_count = vertex_count,
         draw_count = draw_count,
+        overlay_count = #(chunk.overlay_textured_batches or {}),
+        draws = draws,
         batch_keys = batch_keys,
         batch_key_count = batch_key_count,
         light_pack = shared_pack,
@@ -12863,13 +13044,49 @@ local function settled_record_draw_metrics(renderer, chunk)
     }
 end
 
-local function settled_remote_candidate(renderer, chunk, part)
+-- true when settled_record_draw_metrics would return the same values again
+local function settled_draw_metrics_current(renderer, chunk, record)
+    local local_lights_active = renderer.enable_local_lights ~= false
+        and (tonumber(renderer.local_light_count) or 0) > 0
+    local textured = chunk.textured_batches
+    local overlay = chunk.overlay_textured_batches
+    local textured_count = textured and #textured or 0
+    local overlay_count = overlay and #overlay or 0
+    if local_lights_active ~= record.local_lights_active
+        or overlay_count ~= record.overlay_count
+        or textured_count + overlay_count ~= record.draw_count then
+        return false
+    end
+    local draws, pack = record.draws, nil
+    for draw_index = 1, record.draw_count do
+        local index = draw_index
+        local list = textured
+        if draw_index > textured_count then
+            index, list = draw_index - textured_count, overlay
+        end
+        local item = list[index]
+        if not item or item.source_kind == "SurfaceGui" or not item.mesh
+            or item.vertex_count ~= draws[draw_index * 2 - 1]
+            or (item.key or item.uniform_state_key or index) ~= draws[draw_index * 2] then
+            return false
+        end
+        if local_lights_active then
+            pack = renderer:_get_local_light_pack_for_item(item)
+            if RBX._local_light_pack_payload_key(pack) ~= record.light_payload then
+                return false
+            end
+        end
+    end
+    return pack == record.light_pack
+end
+
+local function settled_remote_candidate(chunk, part)
     local handle = type(part) == "table"
         and rawget(part, "_remote_mesh_handle") or nil
-    local revision = type(handle) == "table"
-        and math.max(0, math.floor(tonumber(handle.revision) or 0)) or 0
-    local slot = type(handle) == "table"
-        and type(handle.consumer_slots) == "table"
+    -- most dynamic parts own no remote mesh, so test that before anything else
+    if type(handle) ~= "table" then return nil end
+    local revision = math.max(0, math.floor(tonumber(handle.revision) or 0))
+    local slot = type(handle.consumer_slots) == "table"
         and handle.consumer_slots[part] or nil
     local bind_current = slot ~= nil
         and type(handle.consumers) == "table"
@@ -12882,9 +13099,9 @@ local function settled_remote_candidate(renderer, chunk, part)
         and type(handle.consumer_result_revision) == "table"
         and (tonumber(handle.consumer_result_revision[slot]) or 0) or 0
     local publication_applied = consumer_result_revision >= revision
-        or (tonumber(handle and handle._renderer_fanout_completed_revision)
+        or (tonumber(handle._renderer_fanout_completed_revision)
             or 0) >= revision
-    if type(part) ~= "table" or part._destroyed
+    if part._destroyed
         or part._appearance_dynamic ~= true
         or part._loaded_from_map ~= true
         or part.Anchored ~= true
@@ -12892,7 +13109,6 @@ local function settled_remote_candidate(renderer, chunk, part)
         or part._runtime_dynamic_sticky == true
         or part._promoted_dynamic == true
         or part._kinematic_dynamic == true
-        or type(handle) ~= "table"
         or handle.ready ~= true or handle.result == nil
         or revision <= 0 or not bind_current or not publication_applied
         or rawget(part, "_remote_mesh_variant_key") ~= handle.variant_key
@@ -12906,9 +13122,34 @@ local function settled_remote_candidate(renderer, chunk, part)
         or settled_chunk_has_surface_gui(chunk) then
         return nil
     end
-    local metrics = settled_record_draw_metrics(renderer, chunk)
-    if not metrics then return nil end
-    return handle, revision, metrics
+    return handle, revision
+end
+
+-- compares every input of a plan by value, so a reused one cannot be stale
+local function settled_record_current(renderer, record, id, part, chunk,
+        kind, handle, handle_revision)
+    return record.id == id and record.part == part
+        and record.chunk == chunk and record.kind == kind
+        and record.handle == handle
+        and record.handle_revision == handle_revision
+        and record.chunk_revision == (chunk._settled_content_revision or 0)
+        and record.dirty_revision == (part._dynamic_dirty_revision or 0)
+        and record.render_revision == (part._render_prop_revision or 0)
+        and record.grid_x == (chunk.grid_x or 0)
+        and record.grid_y == (chunk.grid_y or 0)
+        and record.grid_z == (chunk.grid_z or 0)
+        -- looking up a light pack can move the light revision, so compare that last
+        and settled_draw_metrics_current(renderer, chunk, record)
+        and record.instance_generation == (renderer._instance_generation or 0)
+        and record.light_revision == (renderer._local_light_revision or 0)
+        and record.light_configuration
+            == renderer._local_light_pack_configuration_signature
+end
+
+local function settled_first_records(records, count)
+    local first = {}
+    for index = 1, count do first[index] = records[index] end
+    return first
 end
 
 local function settled_group_accepts(group, record, max_parts,
@@ -12936,104 +13177,8 @@ local function settled_group_add(group, record)
     end
 end
 
--- plan settled groups before touching meshes or changing the source chunks
-function RBX:_collect_settled_merge_plan(raw)
-    raw = raw or self._scene_dynamic_chunks or {}
-    local world = self._physics_world
-    local p2a = world and world.part_to_assembly
-    local max_parts = math.max(2, math.floor(tonumber(
-        self.settled_merge_max_group_parts)
-        or SETTLED_MERGE_MAX_GROUP_PARTS))
-    local max_vertices = math.max(3, math.floor(tonumber(
-        self.settled_merge_max_group_vertices)
-        or SETTLED_MERGE_MAX_GROUP_VERTICES))
-    local max_keys = math.max(1, math.floor(tonumber(
-        self.settled_merge_max_group_batch_keys)
-        or SETTLED_MERGE_MAX_GROUP_BATCH_KEYS))
-    local max_total_groups = math.max(1, math.floor(tonumber(
-        self.settled_merge_max_total_groups)
-        or SETTLED_MERGE_MAX_TOTAL_GROUPS))
-    local max_total_parts = math.max(2, math.floor(tonumber(
-        self.settled_merge_max_total_parts)
-        or SETTLED_MERGE_MAX_TOTAL_PARTS))
-    local max_total_vertices = math.max(3, math.floor(tonumber(
-        self.settled_merge_max_total_vertices)
-        or SETTLED_MERGE_MAX_TOTAL_VERTICES))
-    local max_scan_chunks = math.max(1, math.floor(tonumber(
-        self.settled_merge_max_scan_chunks)
-        or SETTLED_MERGE_MAX_SCAN_CHUNKS))
-    local max_candidate_records = math.max(2, math.floor(tonumber(
-        self.settled_merge_max_candidate_records)
-        or max_total_parts))
-
-    local records = {}
-    local scanned = 0
-    local raw_count = #raw
-    local scan_limit = math.min(raw_count, max_scan_chunks)
-    local scan_start = math.max(1, math.floor(tonumber(
-        self._settled_merge_scan_cursor) or 1))
-    if scan_start > raw_count then scan_start = 1 end
-    for offset = 0, scan_limit - 1 do
-        scanned = scanned + 1
-        local index = ((scan_start + offset - 1) % raw_count) + 1
-        local chunk = raw[index]
-        local part = chunk and chunk.dynamic_part
-        local id = chunk and chunk.dynamic_part_id
-        if part and id ~= nil and chunk.textured_batches
-            and #chunk.textured_batches > 0
-            and #(chunk.cube_instances or {}) == 0 then
-            local kind, handle, handle_revision, metrics
-            local asm = p2a and p2a[id]
-            local body = asm and asm.body
-            if body and not body.is_static and body.sleeping == true
-                and (not body._sleep_step
-                    or (world.step_index - body._sleep_step) * world.config.fixed_dt >= 0.25) then
-                kind = "physics"
-                -- Sleep compaction must preserve the exact same top-four light
-                -- pack as the authoritative one-part draw. a scene-wide pack
-                -- changes shading as soon as more than four lights overlap
-                metrics = settled_record_draw_metrics(self, chunk)
-            else
-                handle, handle_revision, metrics =
-                    settled_remote_candidate(self, chunk, part)
-                if handle then kind = "remote" end
-            end
-            if kind and metrics then
-                records[#records + 1] = {
-                    id = id,
-                    part = part,
-                    chunk = chunk,
-                    chunk_revision =
-                        chunk._settled_content_revision or 0,
-                    kind = kind,
-                    handle = handle,
-                    handle_revision = handle_revision or 0,
-                    dirty_revision = part._dynamic_dirty_revision or 0,
-                    render_revision = part._render_prop_revision or 0,
-                    instance_generation = self._instance_generation or 0,
-                    light_revision = self._local_light_revision or 0,
-                    light_configuration =
-                        self._local_light_pack_configuration_signature,
-                    vertex_count = metrics.vertex_count,
-                    draw_count = metrics.draw_count,
-                    batch_keys = metrics.batch_keys,
-                    batch_key_count = metrics.batch_key_count,
-                    light_pack = metrics.light_pack,
-                    light_payload = metrics.light_payload,
-                    local_lights_active = metrics.local_lights_active,
-                    grid_x = chunk.grid_x or 0,
-                    grid_y = chunk.grid_y or 0,
-                    grid_z = chunk.grid_z or 0,
-                }
-                if #records >= max_candidate_records then break end
-            end
-        end
-    end
-    self._settled_merge_last_scan_count = scanned
-    self._settled_merge_last_candidate_count = #records
-    self._settled_merge_last_scan_truncated = scanned < raw_count
-    self._settled_merge_max_observed_scan_count = math.max(
-        tonumber(self._settled_merge_max_observed_scan_count) or 0, scanned)
+local function settled_merge_groups(records, max_parts, max_vertices, max_keys,
+        max_total_groups, max_total_parts, max_total_vertices)
     local buckets, bucket_order = {}, {}
     for index = 1, #records do
         local record = records[index]
@@ -13111,6 +13256,159 @@ function RBX:_collect_settled_merge_plan(raw)
         end
     end
     table.sort(groups, function(a, b) return a.key < b.key end)
+    return groups, members, ids
+end
+
+-- plan settled groups before touching meshes or changing the source chunks
+function RBX:_collect_settled_merge_plan(raw)
+    raw = raw or self._scene_dynamic_chunks or {}
+    local world = self._physics_world
+    local p2a = world and world.part_to_assembly
+    local max_parts = math.max(2, math.floor(tonumber(
+        self.settled_merge_max_group_parts)
+        or SETTLED_MERGE_MAX_GROUP_PARTS))
+    local max_vertices = math.max(3, math.floor(tonumber(
+        self.settled_merge_max_group_vertices)
+        or SETTLED_MERGE_MAX_GROUP_VERTICES))
+    local max_keys = math.max(1, math.floor(tonumber(
+        self.settled_merge_max_group_batch_keys)
+        or SETTLED_MERGE_MAX_GROUP_BATCH_KEYS))
+    local max_total_groups = math.max(1, math.floor(tonumber(
+        self.settled_merge_max_total_groups)
+        or SETTLED_MERGE_MAX_TOTAL_GROUPS))
+    local max_total_parts = math.max(2, math.floor(tonumber(
+        self.settled_merge_max_total_parts)
+        or SETTLED_MERGE_MAX_TOTAL_PARTS))
+    local max_total_vertices = math.max(3, math.floor(tonumber(
+        self.settled_merge_max_total_vertices)
+        or SETTLED_MERGE_MAX_TOTAL_VERTICES))
+    local max_scan_chunks = math.max(1, math.floor(tonumber(
+        self.settled_merge_max_scan_chunks)
+        or SETTLED_MERGE_MAX_SCAN_CHUNKS))
+    local max_candidate_records = math.max(2, math.floor(tonumber(
+        self.settled_merge_max_candidate_records)
+        or max_total_parts))
+
+    local plan = self._settled_merge_plan
+    if plan and (plan.max_parts ~= max_parts
+            or plan.max_vertices ~= max_vertices
+            or plan.max_keys ~= max_keys
+            or plan.max_total_groups ~= max_total_groups
+            or plan.max_total_parts ~= max_total_parts
+            or plan.max_total_vertices ~= max_total_vertices) then
+        plan = nil
+    end
+    -- the scan keeps the last plan's list until a candidate differs from it
+    local previous = plan and plan.records
+    local records, record_count = previous or {}, 0
+    local scanned = 0
+    local raw_count = #raw
+    local scan_limit = math.min(raw_count, max_scan_chunks)
+    local scan_start = math.max(1, math.floor(tonumber(
+        self._settled_merge_scan_cursor) or 1))
+    if scan_start > raw_count then scan_start = 1 end
+    local kept = DynamicChunkIndex.of(self, raw)
+    for offset = 0, scan_limit - 1 do
+        scanned = scanned + 1
+        local index = ((scan_start + offset - 1) % raw_count) + 1
+        local chunk, part, id, mergeable
+        if kept then
+            part, id = kept.merge_parts[index], kept.ids[index]
+            mergeable = part
+            if part then chunk = raw[index] end
+        else
+            chunk = raw[index]
+            part = chunk and chunk.dynamic_part
+            id = chunk and chunk.dynamic_part_id
+            mergeable = part and id ~= nil and chunk.textured_batches
+                and #chunk.textured_batches > 0
+                and #(chunk.cube_instances or {}) == 0
+        end
+        if mergeable then
+            local kind, handle, handle_revision
+            local asm = p2a and p2a[id]
+            local body = asm and asm.body
+            if body and not body.is_static and body.sleeping == true
+                and (not body._sleep_step
+                    or (world.step_index - body._sleep_step) * world.config.fixed_dt >= 0.25) then
+                kind = "physics"
+            else
+                handle, handle_revision = settled_remote_candidate(chunk, part)
+                if handle then kind = "remote" end
+            end
+            if kind then
+                handle_revision = handle_revision or 0
+                local record = previous and previous[record_count + 1]
+                if not record or not settled_record_current(self, record,
+                        id, part, chunk, kind, handle, handle_revision) then
+                    -- Sleep compaction must preserve the exact same top-four light
+                    -- pack as the authoritative one-part draw. a scene-wide pack
+                    -- changes shading as soon as more than four lights overlap
+                    local metrics = settled_record_draw_metrics(self, chunk)
+                    record = metrics and {
+                        id = id,
+                        part = part,
+                        chunk = chunk,
+                        chunk_revision =
+                            chunk._settled_content_revision or 0,
+                        kind = kind,
+                        handle = handle,
+                        handle_revision = handle_revision,
+                        dirty_revision = part._dynamic_dirty_revision or 0,
+                        render_revision = part._render_prop_revision or 0,
+                        instance_generation = self._instance_generation or 0,
+                        light_revision = self._local_light_revision or 0,
+                        light_configuration =
+                            self._local_light_pack_configuration_signature,
+                        vertex_count = metrics.vertex_count,
+                        draw_count = metrics.draw_count,
+                        overlay_count = metrics.overlay_count,
+                        draws = metrics.draws,
+                        batch_keys = metrics.batch_keys,
+                        batch_key_count = metrics.batch_key_count,
+                        light_pack = metrics.light_pack,
+                        light_payload = metrics.light_payload,
+                        local_lights_active = metrics.local_lights_active,
+                        grid_x = chunk.grid_x or 0,
+                        grid_y = chunk.grid_y or 0,
+                        grid_z = chunk.grid_z or 0,
+                    }
+                    if record and records == previous then
+                        records = settled_first_records(previous, record_count)
+                    end
+                end
+                if record then
+                    record_count = record_count + 1
+                    records[record_count] = record
+                    if record_count >= max_candidate_records then break end
+                end
+            end
+        end
+    end
+    if records == previous and record_count < #previous then
+        records = settled_first_records(previous, record_count)
+    end
+    self._settled_merge_last_scan_count = scanned
+    self._settled_merge_last_candidate_count = record_count
+    self._settled_merge_last_scan_truncated = scanned < raw_count
+    self._settled_merge_max_observed_scan_count = math.max(
+        tonumber(self._settled_merge_max_observed_scan_count) or 0, scanned)
+    if records ~= previous then
+        plan = {
+            records = records,
+            max_parts = max_parts,
+            max_vertices = max_vertices,
+            max_keys = max_keys,
+            max_total_groups = max_total_groups,
+            max_total_parts = max_total_parts,
+            max_total_vertices = max_total_vertices,
+        }
+        plan.groups, plan.members, plan.ids = settled_merge_groups(records,
+            max_parts, max_vertices, max_keys,
+            max_total_groups, max_total_parts, max_total_vertices)
+        self._settled_merge_plan = plan
+    end
+    local groups, members, ids = plan.groups, plan.members, plan.ids
 
     -- an unprofitable/ineligible prefix must not starve useful chunks later in
     -- the dynamic list forever. Advance only when this bounded window produced
@@ -13130,6 +13428,7 @@ function RBX:_collect_settled_merge_plan(raw)
     end
     return groups, members, ids
 end
+end
 
 local function compose_settled_merge_draw_list(renderer, raw)
     local members = renderer._settled_merge_members
@@ -13142,6 +13441,18 @@ local function compose_settled_merge_draw_list(renderer, raw)
     end
     local draw = renderer._settled_merge_keep_scratch or {}
     renderer._settled_merge_keep_scratch = draw
+    local kept = DynamicChunkIndex.of(renderer, raw)
+    if kept then
+        if renderer._settled_merge_keep_index ~= kept or kept.members ~= members
+            or kept.merged_list ~= chunks then
+            DynamicChunkIndex.compose(kept, members, chunks, draw)
+            renderer._settled_merge_keep_index = kept
+        end
+        renderer._scene_dynamic_chunks_drawn = draw
+        renderer._settled_merge_part_count = kept.member_count
+        return
+    end
+    renderer._settled_merge_keep_index = nil
     for index = #draw, 1, -1 do draw[index] = nil end
     for index = 1, #raw do
         local chunk = raw[index]
@@ -13461,6 +13772,9 @@ function RBX:_sync_runtime_part_transforms()
     local time_branches = self.collect_hotspot_stats == true
     local t_rebake, t_recube, t_full = 0, 0, 0
     local branch_started_at = 0
+    -- taken away until the end, an error in between must not leave one that missed a move
+    local kept = self._dynamic_chunk_index
+    self._dynamic_chunk_index = nil
     for _, part in pairs(dirty_parts) do
         n_considered = n_considered + 1
         if time_branches then branch_started_at = love.timer.getTime() end
@@ -13478,12 +13792,14 @@ function RBX:_sync_runtime_part_transforms()
                 n_rebake = n_rebake + 1
                 if time_branches then t_rebake = t_rebake + (love.timer.getTime() - branch_started_at) end
                 record_dynamic_part_render_pose(part)
+                kept = kept and DynamicChunkIndex.refresh(kept, previous_chunk)
                 changed = true
             elseif previous_chunk and self:_reuse_primitive_pose_structure(previous_chunk, part) then
                 dirty_count = dirty_count + 1
                 n_rebake = n_rebake + 1
                 if time_branches then t_rebake = t_rebake + (love.timer.getTime() - branch_started_at) end
                 record_dynamic_part_render_pose(part)
+                kept = kept and DynamicChunkIndex.refresh(kept, previous_chunk)
                 changed = true
             elseif previous_chunk and self:_fast_recube_dynamic_chunk(previous_chunk, part) then
                 -- single-cube chunk -> in-place row rewrite, mega repack reads the mutated row
@@ -13491,6 +13807,7 @@ function RBX:_sync_runtime_part_transforms()
                 n_recube = n_recube + 1
                 if time_branches then t_recube = t_recube + (love.timer.getTime() - branch_started_at) end
                 record_dynamic_part_render_pose(part)
+                kept = kept and DynamicChunkIndex.refresh(kept, previous_chunk)
                 changed = true
             else
                 dirty_count = dirty_count + 1
@@ -13537,6 +13854,8 @@ function RBX:_sync_runtime_part_transforms()
                 end
                     changed = true
                 end
+                kept = kept and chunk
+                    and DynamicChunkIndex.replace(kept, previous_chunk, chunk) or nil
                 if time_branches then t_full = t_full + (love.timer.getTime() - branch_started_at) end
             end
         end
@@ -13583,8 +13902,15 @@ function RBX:_sync_runtime_part_transforms()
         local dyn_textured = 0
         local dyn_transp = 0
         local prev_dynamic = self._scene_dynamic_chunks or {}
+        if kept and (kept.list ~= prev_dynamic or kept.count ~= #prev_dynamic) then kept = nil end
+        if kept then
+            dynamic_chunks = DynamicChunkIndex.publish(kept)
+            DynamicChunkIndex.expand_bounds(kept, dyn_bounds)
+            dyn_cube, dyn_opaque = kept.cube_count, kept.opaque_count
+            dyn_textured, dyn_transp = kept.textured_count, kept.transparent_count
+        end
         local seen_dynamic_keys = newly_added_dynamic and {} or nil
-        for index = 1, #prev_dynamic do
+        for index = 1, kept and 0 or #prev_dynamic do
             local prev = prev_dynamic[index]
             local key = prev and prev.key
             -- pull the freshly-rebuilt chunk for this key (dirty loop replaced it in chunk_map)
@@ -13639,6 +13965,12 @@ function RBX:_sync_runtime_part_transforms()
         if dynamic_list_unchanged then
             dynamic_chunks = prev_dynamic
         end
+        -- a build costs as much as several walks, so the list has to last for a while first
+        local lasted = not kept and dynamic_list_unchanged
+            and (self._dynamic_chunk_list_syncs or 0) + 1 or 0
+        if lasted > 8 then kept, lasted = DynamicChunkIndex.build(dynamic_chunks), 0 end
+        self._dynamic_chunk_list_syncs = lasted
+        self._dynamic_chunk_index = kept
         self._scene_dynamic_chunks = dynamic_chunks
         self:_build_dynamic_mega_cube_draw(dynamic_chunks)
         -- cached static union U fresh dynamic union, exact, statics dont move between rebuilds
@@ -13671,6 +14003,8 @@ function RBX:_sync_runtime_part_transforms()
         end
         self._visible_scene_cache_state = self._visible_scene_cache_state or {}
         self._visible_scene_cache_state.scene_revision = nil
+    else
+        self._dynamic_chunk_index = kept
     end
     if sync_started_at then
         self._last_draw_packet_build_ms = math.max(0, (love.timer.getTime() - sync_started_at) * 1000)
@@ -16307,10 +16641,10 @@ function RBX:_sync_runtime_parts(force_rebuild, checkpoint)
     elseif mega_cube_path_active then
         self._mega_textured_batches =
             self:_build_textured_batches_from_map(
-                mega_textured_batch_map, nil, nil, nil, true)
+                mega_textured_batch_map, nil, nil, nil, true, nil, true)
         self._mega_overlay_textured_batches =
             self:_build_textured_batches_from_map(
-                mega_overlay_textured_batch_map, nil, nil, nil, true)
+                mega_overlay_textured_batch_map, nil, nil, nil, true, nil, true)
         textured_batch_count = textured_batch_count
             + #(self._mega_textured_batches or {})
             + #(self._mega_overlay_textured_batches or {})
@@ -17014,6 +17348,7 @@ function RBX:_reset_runtime_parts()
     self._missing_face_texture_count = 0
     self._settled_merge_last_members = nil
     self._settled_merge_last_ids = nil
+    self._settled_merge_plan = nil
     self._settled_merge_stable_frames = 0
     self._settled_merge_part_count = 0
     self._settled_merge_failure_until = nil

@@ -14,6 +14,7 @@ return function(prefix)
     -- so modules are loaded through love.filesystem rather than package.path
     table.insert(loaders, 2, function(name)
         local relative = name:gsub("%.", "/")
+        if relative ~= "engine" and not relative:match("^engine/") then return end
         for _, template in ipairs(templates) do
             local path = template:gsub("%?", relative)
             if love.filesystem.getInfo(path, "file") then

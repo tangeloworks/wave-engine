@@ -57,7 +57,7 @@ function Surface.new_canvas(w, h, settings)
     -- cache surfaces can be translated/scaled. never inherit the game's
     -- global nearest filter for a surface containing smooth UI text
     canvas:setFilter("linear", "linear")
-    canvas:setWrap("clamp", "clamp")
+    canvas:setWrap("clamp", "clamp", "clamp")
     return canvas
 end
 

@@ -218,7 +218,7 @@ local function rbx_gui_draw_self(self, rect)
             -- Direct overlays redraw each frame. measure stable label inputs once;
             -- public GUI writes/signals and the ordinary canvas bridge stay intact
             local owner = rawget(self, "_rbx_gui_owner")
-            local cache_enabled = owner and rawget(owner, "_overlay_text_metrics_cache") == true
+            local cache_enabled = owner and (owner.screen == true or rawget(owner, "_overlay_text_metrics_cache") == true)
             local cached = cache_enabled and rawget(self, "_rbx_text_metrics_cache") or nil
             local align_x, align_y = d.textAlignX or "center", d.textAlignY or "center"
             if cached and (cached._rbx_renderer ~= renderer or cached.text ~= text or cached.w ~= w or cached.h ~= h

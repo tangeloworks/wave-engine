@@ -9,10 +9,7 @@ if rendering is involved, the error text, and a small project that reproduces
 the problem. State what you expected to see and what happened. Use public
 assets or generated geometry, and do not attach credentials.
 
-Before opening a pull request, run the regression suites with
-`RBX_TEST=1 love .` (and `RBX_TEST=graphics love .` for rendering changes),
-then run the affected showcase with LÖVE 11.5 and resize its window. For
-rendering changes, include a screenshot and describe how you checked it. For
+Run the affected project with LÖVE 11.5 and resize its window. For rendering changes, include a screenshot and describe how you checked it. For
 performance work, record the scene, hardware and measurements before and
 after the change.
 

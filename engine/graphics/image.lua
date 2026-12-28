@@ -41,6 +41,20 @@ end
 Image = Element:extend()
 
 local cache = {}
+local iconRoot = require("engine/root") .. "/assets/img/icons/"
+local iconFilters = setmetatable({}, {__mode = "k"})
+
+local function shared_icon(path)
+    return type(path) == "string" and path:sub(1, #iconRoot) == iconRoot
+end
+
+local function filter_icon(image, mode)
+    image:setFilter(mode, mode)
+    if image.setMipmapFilter and image.getMipmapCount and image:getMipmapCount() > 1 then
+        image:setMipmapFilter(mode)
+    end
+    iconFilters[image] = mode
+end
 
 --[[ slice_center drives the 9-slice scale type below, register it so writes
 mark dirty like the other image keys (it is paint-only: rect/layout unchanged) ]]
@@ -197,7 +211,11 @@ function Image:init(args)
         local resolved = Image._resolve_path(givenSrc) or givenSrc
         self.image = Image._obtainImage(resolved, args.pad)
     end
-    self.resample_mode   = args.resample_mode or args.resampleMode or "nearest" -- or linear
+    local mode = args.resample_mode or args.resampleMode
+    if not mode and (iconFilters[self.image] or (want_defer and shared_icon(Image._resolve_path(givenSrc)))) then
+        mode = "linear"
+    end
+    self.resample_mode   = mode or "nearest"
     self.resampleMode    = self.resample_mode
     self.scale_type      = args.scale_type or args.scaleType or "stretch"
     self.scaleType       = self.scale_type
@@ -364,12 +382,22 @@ function Image._obtainImage(src, pad)
         end
     end
 
-    cache[src] = pad_image_transparent(resolved, pad or 0)
+    if shared_icon(resolved) then
+        -- Keep the original icon bounds when replacing a source. The SVG
+        -- raster already has transparent margins and is usually drawn smaller.
+        local ok, image = pcall(love.graphics.newImage, resolved, { mipmaps = true })
+        if not ok then image = love.graphics.newImage(resolved) end
+        filter_icon(image, "linear")
+        cache[src] = image
+    else
+        cache[src] = pad_image_transparent(resolved, pad or 0)
+    end
     return cache[src]
 end
 
 function Image:setFilter(mode)
     self.resample_mode = mode
+    if iconFilters[self.image] then return filter_icon(self.image, mode) end
     self.image:setFilter(mode, mode)
 end
 
@@ -465,6 +493,10 @@ function Image:draw(parent_rect, content_only)
     local opacity = (rt and rt.opacity) or (d and d.opacity) or 1
     if not (rt and rt.visible ~= false) or not image or opacity == 0 then
         return
+    end
+    -- The texture cache is shared, but two controls may request different filters.
+    if iconFilters[image] and iconFilters[image] ~= d.resample_mode then
+        filter_icon(image, d.resample_mode)
     end
     rawset(self, "isdrawn", true)
 
@@ -834,7 +866,7 @@ function Image:_drawTiled(size, d, dx, dy)
 
     local canRepeat = image:getWrap() ~= "clamp" and not quad and not flip_x and not flip_y
     if canRepeat then
-        image:setWrap("repeat", "repeat")
+        image:setWrap("repeat", "repeat", "repeat")
         local iw, ih = image:getDimensions()
         local tw = math.max(1, math.floor(size.x + 0.5))
         local th = math.max(1, math.floor(size.y + 0.5))

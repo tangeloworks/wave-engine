@@ -1,6 +1,7 @@
 -- simple labels can use a single LÖVE Text object
 -- styled or animated text keeps a layout record for each glyph
 local utf8 = require("utf8")
+local INLINE_IMAGE = utf8.char(0xE000)
 local ArabicText = nil
 do
     local ok, mod = pcall(require, "engine/services/arabic_text")
@@ -175,10 +176,6 @@ end
 local FONT_FALLBACK_ARABIC = FontManager.FALLBACK_ARABIC
 local FONT_FALLBACK_BROAD = FontManager.FALLBACK_BROAD
 
-local function _font_file_exists(path)
-    return type(path) == "string" and love.filesystem.getInfo(path, "file") ~= nil
-end
-
 local function _print_char_fill_base(self, char, style)
     if style.bold and style.boldOffsets and #style.boldOffsets > 0 then
         for _, boldOffset in ipairs(style.boldOffsets) do
@@ -291,9 +288,9 @@ end
 
 _setTextureClamp = function(tex)
     if not tex or not tex.setWrap then return end
-    local ok = pcall(tex.setWrap, tex, "clampzero", "clampzero")
+    local ok = pcall(tex.setWrap, tex, "clampzero", "clampzero", "clampzero")
     if not ok then
-        tex:setWrap("clamp", "clamp")
+        tex:setWrap("clamp", "clamp", "clamp")
     end
 end
 
@@ -986,6 +983,18 @@ function Text:_getGlyphFallbackChain(baseFont, style)
     return chain
 end
 
+-- Do not attach a large CJK font to every Latin or Arabic font. Resolve
+-- missing glyphs individually so mixed-script labels keep their primary face.
+local function needs_broad_font(cp)
+    return (cp >= 0x0400 and cp <= 0x052F) -- Cyrillic
+        or (cp >= 0x1100 and cp <= 0x11FF) -- Hangul Jamo
+        or (cp >= 0x2E80 and cp <= 0x9FFF) -- Han, kana, punctuation and related scripts
+        or (cp >= 0xAC00 and cp <= 0xD7AF)
+        or (cp >= 0xF900 and cp <= 0xFAFF)
+        or (cp >= 0xFF01 and cp <= 0xFFEF)
+        or (cp >= 0x20000 and cp <= 0x2FA1F)
+end
+
 function Text:_resolveFontForGlyph(baseFont, style, char)
     if not baseFont or not char or char == "" then return baseFont end
     if type(baseFont.hasGlyphs) ~= "function" then return baseFont end
@@ -1025,6 +1034,16 @@ function Text:_resolveFontForGlyph(baseFont, style, char)
         end
     end
 
+    if needs_broad_font(utf8.codepoint(char)) then
+        local path = FontManager.resolve_path(FONT_FALLBACK_BROAD) or FontManager.resolve_path(FontManager.FALLBACK_CJK)
+        if path then
+            local fb = self:obtainFont(path, style.fontSize or self.fontSize, style.pixelFont)
+            if fb:hasGlyphs(char) then
+                byChar[char] = fb
+                return fb
+            end
+        end
+    end
     byChar[char] = false
     return baseFont
 end
@@ -1232,10 +1251,12 @@ end
 
 function Text:addSegment(part, style)
     if part == "" then return end
-    --[[ arabic detection and shaping are pure functions of (string, font,
-    size, shaper flags): both memoized. flush via Text._flush_arabic_caches()
-    when shaper module flags are toggled (fonts lab). caches wipe wholesale at
-    a size cap, cheaper than true LRU for interned strings ]]
+    self._parsedSegments[#self._parsedSegments + 1] = { text = part, style = copyShallow(style) }
+end
+
+-- Wait until tags are parsed so we can see both sides of a style change.
+local function shape_segment(self, segment, before, after)
+    local part, style = segment.text, segment.style
     local shaped = part
     local is_arabic = ARABIC_DETECT_CACHE[part]
     if is_arabic == nil then
@@ -1250,16 +1271,20 @@ function Text:addSegment(part, style)
     if is_arabic then
         -- prefer shaping with an Arabic-capable font path so HarfBuzz (if present)
         -- can apply proper GSUB features. fall back to internal shaper if needed
-        local arabicFontPath = _font_file_exists(FONT_FALLBACK_ARABIC) and FONT_FALLBACK_ARABIC or nil
-        local shape_key = part .. "\1" .. tostring(arabicFontPath) .. "\1" .. tostring(self.fontSize)
+        local arabicFontPath = FontManager.resolve_path(FONT_FALLBACK_ARABIC)
+        local previous = before and utf8.codepoint(before, utf8.offset(before, -1))
+        local following = after and utf8.codepoint(after.text)
+        local size = style.fontSize or self.fontSize
+        local shape_key = part .. "\1" .. tostring(arabicFontPath) .. "\1" .. size
+            .. ":" .. (previous or 0) .. ":" .. (following or 0)
         local hit = ARABIC_SHAPE_CACHE[shape_key]
         if hit ~= nil then
             shaped = hit
             shape_key = nil
         end
         if shape_key then
-            local ok, res = pcall(ArabicText.shape_text, part, arabicFontPath, self.fontSize,
-                { skip_bidi_reorder = true })
+            local ok, res = pcall(ArabicText.shape_text, part, arabicFontPath, size,
+                { skip_bidi_reorder = true, previous = previous, following = following })
             if ok and type(res) == "string" and res ~= "" then
                 shaped = res
             end
@@ -1270,35 +1295,10 @@ function Text:addSegment(part, style)
             ARABIC_SHAPE_CACHE[shape_key] = shaped
             ARABIC_SHAPE_COUNT = ARABIC_SHAPE_COUNT + 1
         end
+        segment.text = shaped
+        style.font = self:obtainFont(FONT_FALLBACK_ARABIC, size, style.pixelFont)
+        FontManager.ensure_fallbacks(style.font)
     end
-    local segStyle = copyShallow(style)
-    local function contains_cjk(s)
-        for _, cp in utf8.codes(s or "") do
-            if (cp >= 0x4E00 and cp <= 0x9FFF)       -- CJK Unified Ideographs
-                or (cp >= 0x3400 and cp <= 0x4DBF)   -- CJK Extension A
-                or (cp >= 0x3040 and cp <= 0x309F)   -- Hiragana
-                or (cp >= 0x30A0 and cp <= 0x30FF)   -- Katakana
-                or (cp >= 0x31F0 and cp <= 0x31FF)   -- Katakana Phonetic Extensions
-                or (cp >= 0xFF66 and cp <= 0xFF9D)   -- Halfwidth Katakana
-                or (cp >= 0xAC00 and cp <= 0xD7AF)   -- Hangul Syllables
-                or (cp >= 0x1100 and cp <= 0x11FF)   -- Hangul Jamo
-                or (cp >= 0x3130 and cp <= 0x318F)   -- Hangul Compatibility Jamo
-                or (cp >= 0x20000 and cp <= 0x2FA1F) -- CJK Extensions B..F (BMP+)
-            then
-                return true
-            end
-        end
-        return false
-    end
-
-    if ArabicText and ArabicText.contains_arabic and ArabicText.contains_arabic(shaped) then
-        segStyle.font = self:obtainFont(FONT_FALLBACK_ARABIC, segStyle.fontSize or self.fontSize, segStyle.pixelFont)
-        FontManager.ensure_fallbacks(segStyle.font)
-    elseif contains_cjk(shaped) then
-        segStyle.font = self:obtainFont(FONT_FALLBACK_BROAD, segStyle.fontSize or self.fontSize, segStyle.pixelFont)
-        FontManager.ensure_fallbacks(segStyle.font)
-    end
-    self._parsedSegments[#self._parsedSegments + 1] = { text = shaped, style = segStyle }
 end
 
 function Text:applyMarkup(style, raw)
@@ -1309,12 +1309,11 @@ function Text:applyMarkup(style, raw)
     local assigns = handler(self, val)
 
     if assigns.insertImage then
-        local imageChar = "\u{E000}"
         local imageStyle = copyShallow(style)
         imageStyle.image = assigns.insertImage
         imageStyle._isDynamic = true
 
-        self:addSegment(imageChar, imageStyle)
+        self:addSegment(INLINE_IMAGE, imageStyle)
         return
     end
 
@@ -1379,7 +1378,7 @@ function Text:parseText()
         if self.richText ~= false then markupStart, markupEnd = text:find(MARKUP_PATTERN, pos) end
         if markupStart then
             if markupStart > pos then
-                self:addSegment(text:sub(pos, markupStart - 1), copyShallow(currentStyle))
+                self:addSegment(text:sub(pos, markupStart - 1), currentStyle)
             end
 
             local tag = text:sub(markupStart + 1, markupEnd - 1)
@@ -1391,13 +1390,17 @@ function Text:parseText()
             end
             pos = markupEnd + 1
         else
-            self:addSegment(text:sub(pos), copyShallow(currentStyle))
+            self:addSegment(text:sub(pos), currentStyle)
             break
         end
     end
 
     self._hasDynamicContent = false
-    for _, segment in ipairs(self._parsedSegments) do
+    local previous
+    for index, segment in ipairs(self._parsedSegments) do
+        local logical = segment.text
+        shape_segment(self, segment, previous, self._parsedSegments[index + 1])
+        previous = logical
         StyleProcessor.processStyle(self, segment.style)
         if segment.style._isDynamic then
             self._hasDynamicContent = true
@@ -1442,11 +1445,12 @@ local BIDI_MIRROR = {
 (weak), "N" neutral (whitespace/punctuation/symbols/inline images) ]]
 local function _bidi_class(cp)
     if not cp then return "N" end
-    if _bidi_is_rtl_cp(cp) then return "R" end
+    -- Arabic-Indic digits are inside the RTL Unicode range but still run left to right.
     if (cp >= 0x30 and cp <= 0x39) or (cp >= 0x0660 and cp <= 0x0669)
         or (cp >= 0x06F0 and cp <= 0x06F9) then
         return "EN"
     end
+    if _bidi_is_rtl_cp(cp) then return "R" end
     if cp <= 0x40 then return "N" end
     if (cp >= 0x5B and cp <= 0x60) or (cp >= 0x7B and cp <= 0xBF) then return "N" end
     if (cp >= 0x2000 and cp <= 0x2BFF) or (cp >= 0x3000 and cp <= 0x303F) then return "N" end
@@ -1599,7 +1603,7 @@ function Text:layoutText()
         local useHB = false
         local hbGlyphs = nil
         if ArabicText and ArabicText.USE_HB_POSITIONS and ArabicText.shape_positions and ArabicText.contains_arabic and ArabicText.contains_arabic(segmentText) then
-            local arabicFontPath = _font_file_exists(FONT_FALLBACK_ARABIC) and FONT_FALLBACK_ARABIC or nil
+            local arabicFontPath = FontManager.resolve_path(FONT_FALLBACK_ARABIC)
             local ok, res = pcall(ArabicText.shape_positions, segmentText, arabicFontPath,
                 (segment.style.fontSize or self.fontSize))
             if ok and type(res) == "table" then
@@ -1698,7 +1702,7 @@ function Text:layoutText()
                     local glyphFont = font
                     local isImage = false
 
-                    if char == "\u{E000}" and style.image then
+                    if char == INLINE_IMAGE and style.image then
                         isImage = true
                         if not style.imageTexture then
                             style.imageTexture = self:loadImageTexture(style.image)
@@ -1799,28 +1803,21 @@ function Text:layoutText()
                         local prev = currentLine.glyphs[#currentLine.glyphs]
                         prev.char = prev.char .. char
                         -- Diacritic has zero advance and its own styling isn't supported separately
-                        goto continue_layout_loop
-                    end
+                    else
+                        if style._isDynamic then
+                            self._dynamicGlyphs[#self._dynamicGlyphs + 1] = glyph
+                        end
 
-                    if style._isDynamic then
-                        self._dynamicGlyphs[#self._dynamicGlyphs + 1] = glyph
+                        if is_rtl_cp(codepoint) then currentLine.hasRTL = true end
+                        local b = string.byte(char)
+                        if b and ((b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) then
+                            currentLine.hasLatinOrDigit = true
+                        end
+                        glyph.advance = charWidth + letterSpacing + extraSpacing + outlineSpacing + imageSpacing +
+                            backdropSpacing
+                        currentLine.glyphs[#currentLine.glyphs + 1] = glyph
+                        currentLine.width = currentLine.width + glyph.advance
                     end
-
-                    -- Basic direction hints to decide if we treat the line as RTL
-                    if is_rtl_cp(codepoint) then
-                        currentLine.hasRTL = true
-                    end
-                    local b = string.byte(char)
-                    if b and ((b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) then
-                        currentLine.hasLatinOrDigit = true
-                    end
-
-                    glyph.advance = charWidth + letterSpacing + extraSpacing + outlineSpacing + imageSpacing +
-                        backdropSpacing
-
-                    currentLine.glyphs[#currentLine.glyphs + 1] = glyph
-                    currentLine.width = currentLine.width + glyph.advance
-                    ::continue_layout_loop::
                 end
             end
         end
@@ -1840,8 +1837,9 @@ function Text:layoutText()
     local wrapLimit = nil
     if self.clayWrap and self._layoutWidth and self._layoutWidth > 0 then
         wrapLimit = self._layoutWidth
-    elseif type(self.maxWidth) == "number" and self.maxWidth > 0 then
-        wrapLimit = self.maxWidth
+    end
+    if type(self.maxWidth) == "number" and self.maxWidth > 0 then
+        wrapLimit = math.min(wrapLimit or self.maxWidth, self.maxWidth)
     end
 
     if wrapLimit and (self.wrapMode == "word") then
@@ -1879,65 +1877,44 @@ function Text:layoutText()
         local newMaxW = 0
         local newTotalH = 0
 
+        local function east_asian(char)
+            return #char >= 3 and needs_broad_font(utf8.codepoint(char))
+        end
+        local function can_split(left, right)
+            return (east_asian(left) or east_asian(right))
+                and not ("（「『【《〈〔［｛“‘"):find(left, 1, true)
+                and not ("、。，！？；：）」』】》〉〕］｝”’…ー"):find(right, 1, true)
+        end
         for _, srcLine in ipairs(lines) do
-            local accGlyphs = {}
-            local accWidth = 0
-            local accAscent, accDescent = 0, 0
-            local lastSpaceIdx = nil
-
-            local function flush_acc()
-                if #accGlyphs == 0 then return end
-                local L = rebuild_line_from_range(accGlyphs, 1, #accGlyphs, srcLine.hasRTL, srcLine.hasLatinOrDigit)
+            local glyphs = srcLine.glyphs
+            local start, width = 1, 0
+            local split, resume, consumed
+            local function emit(last)
+                if last < start then return end
+                local L = rebuild_line_from_range(glyphs, start, last, srcLine.hasRTL, srcLine.hasLatinOrDigit)
                 wrapped[#wrapped + 1] = L
                 newMaxW = math.max(newMaxW, L.width)
                 newTotalH = newTotalH + L.height * self.lineHeight
-                accGlyphs, accWidth, accAscent, accDescent, lastSpaceIdx = {}, 0, 0, 0, nil
             end
 
-            for i = 1, #srcLine.glyphs do
-                local g = srcLine.glyphs[i]
+            for i, g in ipairs(glyphs) do
                 local adv = g.advance or g.width
-
-                -- track last word break (space or tab)
-                if g.char == " " or g.char == "\t" then
-                    lastSpaceIdx = #accGlyphs + 1
-                end
-
-                accGlyphs[#accGlyphs + 1] = g
-                accWidth = accWidth + adv
-                accAscent = math.max(accAscent, g.ascent or 0)
-                accDescent = math.max(accDescent, g.descent or 0)
-
-                if accWidth > wrapLimit and lastSpaceIdx then
-                    -- Break before the last space (drop the space at line end)
-                    local preCount = lastSpaceIdx - 1
-                    if preCount <= 0 then
-                        -- no content before space, do not wrap here
-                    else
-                        local preLine = rebuild_line_from_range(accGlyphs, 1, preCount, srcLine.hasRTL,
-                            srcLine.hasLatinOrDigit)
-                        wrapped[#wrapped + 1] = preLine
-                        newMaxW = math.max(newMaxW, preLine.width)
-                        newTotalH = newTotalH + preLine.height * self.lineHeight
-
-                        -- Remainder becomes the new accumulator (skip the space itself)
-                        local rem = {}
-                        for j = lastSpaceIdx + 1, #accGlyphs do rem[#rem + 1] = accGlyphs[j] end
-                        accGlyphs = rem
-                        accWidth, accAscent, accDescent, lastSpaceIdx = 0, 0, 0, nil
-                        for j = 1, #accGlyphs do
-                            local gg = accGlyphs[j]
-                            accWidth = accWidth + (gg.advance or gg.width)
-                            accAscent = math.max(accAscent, gg.ascent or 0)
-                            accDescent = math.max(accDescent, gg.descent or 0)
-                            if gg.char == " " or gg.char == "\t" then lastSpaceIdx = j end
-                        end
+                if i > start then
+                    if g.char == " " or g.char == "\t" then
+                        split, resume, consumed = i - 1, i + 1, width + adv
+                    elseif glyphs[i - 1].char ~= " " and glyphs[i - 1].char ~= "\t"
+                        and can_split(glyphs[i - 1].char, g.char) then
+                        -- A CJK boundary consumes no character, unlike a space.
+                        split, resume, consumed = i - 1, i, width
                     end
                 end
+                width = width + adv
+                if width > wrapLimit and split then
+                    emit(split)
+                    start, width, split = resume, width - consumed, nil
+                end
             end
-
-            -- flush the last partial line for this source line
-            flush_acc()
+            emit(#glyphs)
         end
 
         lines = wrapped
@@ -2113,11 +2090,7 @@ function Text:_buildCanvases(renderScale)
             local atlasCanvas = self._glyphAtlasCanvas
             self._glyphAtlasPages = {atlasCanvas}
 
-            for _, glyph in ipairs(self._dynamicGlyphs) do
-                if glyph.isImage then
-                    goto continue_atlas
-                end
-
+            local function add_to_atlas(glyph)
                 local fillColor = glyph.style.fillColor or self.textColor or { 1, 1, 1, 1 }
                 local strokeColor = glyph.style.strokeColor or self.outlineColor or { 0, 0, 0, 1 }
                 local outlineThickness = glyph.style.outlineThickness or self.outlineThickness or 0
@@ -2316,8 +2289,9 @@ function Text:_buildCanvases(renderScale)
                 end
 
                 glyph.atlasData = self._glyphAtlas[key]
-
-                ::continue_atlas::
+            end
+            for _, glyph in ipairs(self._dynamicGlyphs) do
+                if not glyph.isImage then add_to_atlas(glyph) end
             end
 
             love.graphics.pop()
@@ -2369,7 +2343,6 @@ function Text:_buildCanvases(renderScale)
         end
 
         if line.hasRTL and ArabicText and ArabicText.contains_arabic then
-            local consumed = {}
             local groups = {}
             local function is_space(g)
                 return g.char == " " or g.char == "\t"
@@ -2411,20 +2384,14 @@ function Text:_buildCanvases(renderScale)
 
             local i = 1
             while i <= #staticGlyphs do
-                if consumed[i] then
-                    i = i + 1
-                    goto continue_i
-                end
                 local g = staticGlyphs[i]
                 if is_arabic_glyph(g) and not is_space(g) then
                     local run = { g }
-                    consumed[i] = true
                     local j = i + 1
                     while j <= #staticGlyphs do
                         local h = staticGlyphs[j]
-                        if consumed[j] or not is_arabic_glyph(h) or is_space(h) or not same_style(g, h) then break end
+                        if not is_arabic_glyph(h) or is_space(h) or not same_style(g, h) then break end
                         run[#run + 1] = h
-                        consumed[j] = true
                         j = j + 1
                     end
                     add_group(run)
@@ -2432,7 +2399,6 @@ function Text:_buildCanvases(renderScale)
                 else
                     i = i + 1
                 end
-                ::continue_i::
             end
 
             local rs = self._renderScale or 1
@@ -2500,12 +2466,9 @@ function Text:_buildCanvases(renderScale)
         end
 
         for _, glyph in ipairs(staticGlyphs) do
-            if glyph.isImage then
+            local visible = self:isGlyphVisible(glyph)
+            if visible and glyph.isImage then
                 local style = glyph.style
-
-                if not self:isGlyphVisible(glyph) then
-                    goto continue_glyph
-                end
 
                 love.graphics.push()
                 local imageY = glyph.screenY - math.floor((glyph.baselineOffset or 0) * rs + 0.5)
@@ -2534,13 +2497,9 @@ function Text:_buildCanvases(renderScale)
                 end
 
                 love.graphics.pop()
-            elseif glyph.char and glyph.char ~= "" then
+            elseif visible and glyph.char and glyph.char ~= "" then
                 local style = glyph.style
                 local font = glyph.font
-
-                if not self:isGlyphVisible(glyph) then
-                    goto continue_glyph
-                end
 
                 local drawFont, printScale = self:_fontForRender(font, style)
                 love.graphics.setFont(drawFont)
@@ -2659,7 +2618,6 @@ function Text:_buildCanvases(renderScale)
                 love.graphics.pop()
             end
 
-            ::continue_glyph::
         end
 
         -- clear any group outline flags
@@ -2869,11 +2827,7 @@ function Text:_drawDynamicGlyphs(time)
         noShaderGlyphs = {}
 
         for _, glyph in ipairs(glyphs) do
-            if glyph and (glyph.atlasData or glyph.isImage) then
-                if not self:isGlyphVisible(glyph) then
-                    goto continue_grouping
-                end
-
+            if glyph and (glyph.atlasData or glyph.isImage) and self:isGlyphVisible(glyph) then
                 if glyph.style.shader then
                     local shaderName = glyph.style.shader.name
                     if not shaderGroups[shaderName] then
@@ -2884,7 +2838,6 @@ function Text:_drawDynamicGlyphs(time)
                     table.insert(noShaderGlyphs, glyph)
                 end
 
-                ::continue_grouping::
             end
         end
 

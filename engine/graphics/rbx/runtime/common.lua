@@ -1346,6 +1346,18 @@ function extract_frustum_planes(view_projection)
     }
 end
 
+function RBX._frustum_planes_equal(a, b)
+    if not a or not b then return false end
+    for index = 1, 6 do
+        local p, q = a[index], b[index]
+        if p.a ~= q.a or p.b ~= q.b or p.c ~= q.c or p.d ~= q.d
+            or p.invalid ~= q.invalid then
+            return false
+        end
+    end
+    return true
+end
+
 function bounds_outside_frustum(bounds, planes, plane_count)
     if not bounds or not planes then
         return false
@@ -1379,7 +1391,12 @@ function bounds_outside_frustum(bounds, planes, plane_count)
         return false
     end
 
-    for i = 1, plane_count or #planes do
+    return RBX._box_outside_planes(planes, plane_count or #planes, cx, cy, cz, ex, ey, ez)
+end
+
+-- For precomputed boxes, validate the shared frustum once per list.
+function RBX._box_outside_planes(planes, plane_count, cx, cy, cz, ex, ey, ez)
+    for i = 1, plane_count do
         local plane = planes[i]
         local radius = math.abs(plane.a) * ex + math.abs(plane.b) * ey + math.abs(plane.c) * ez
         local distance = plane.a * cx + plane.b * cy + plane.c * cz + plane.d

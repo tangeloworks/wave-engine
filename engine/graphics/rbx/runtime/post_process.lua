@@ -282,6 +282,7 @@ function PostProcess:_new_canvas(width, height, options)
 end
 
 function PostProcess:_release_bloom_targets()
+    self._final_state = nil
     local released = 0
     for _, field in ipairs({ "bloom_a", "bloom_b" }) do
         local resource = self[field]
@@ -639,6 +640,40 @@ function PostProcess:_copy_scene_fallback(scene_canvas, output_canvas)
     return ok
 end
 
+-- The final shader belongs to this pass. Only skip a complete, identical
+-- upload. A failed send must leave no valid state for the fallback pass.
+function PostProcess:_send_final_uniforms(texture, bloom, intensity, resolved)
+    local state = self._final_state or {}
+    local tint = self._tint_uniform
+    local shader = self.final_shader
+    if state.shader == shader and state.texture == texture
+        and state.bloom == bloom and state.intensity == intensity
+        and state.exposure == resolved.exposure
+        and state.brightness == resolved.brightness
+        and state.contrast == resolved.contrast
+        and state.saturation == resolved.saturation
+        and tint[1] == resolved.tint_r and tint[2] == resolved.tint_g
+        and tint[3] == resolved.tint_b then
+        return
+    end
+
+    state.shader = nil
+    tint[1], tint[2], tint[3] = resolved.tint_r, resolved.tint_g, resolved.tint_b
+    shader:send("uBloomTexture", texture)
+    shader:send("uBloomEnabled", bloom and 1 or 0)
+    shader:send("uBloomIntensity", intensity)
+    shader:send("uExposure", resolved.exposure)
+    shader:send("uBrightness", resolved.brightness)
+    shader:send("uContrast", resolved.contrast)
+    shader:send("uSaturation", resolved.saturation)
+    shader:send("uTintColor", tint)
+    state.shader, state.texture = shader, texture
+    state.bloom, state.intensity = bloom, intensity
+    state.exposure, state.brightness = resolved.exposure, resolved.brightness
+    state.contrast, state.saturation = resolved.contrast, resolved.saturation
+    self._final_state = state
+end
+
 function PostProcess:_grade_scene_fallback(
     scene_canvas, output_canvas, resolved)
     local graphics = self.graphics
@@ -651,17 +686,7 @@ function PostProcess:_grade_scene_fallback(
         graphics.setBlendMode("replace", "premultiplied")
         graphics.setDepthMode("always", false)
         graphics.setMeshCullMode("none")
-        self._tint_uniform[1] = resolved.tint_r
-        self._tint_uniform[2] = resolved.tint_g
-        self._tint_uniform[3] = resolved.tint_b
-        self.final_shader:send("uBloomTexture", scene_canvas)
-        self.final_shader:send("uBloomEnabled", 0)
-        self.final_shader:send("uBloomIntensity", 0)
-        self.final_shader:send("uExposure", resolved.exposure)
-        self.final_shader:send("uBrightness", resolved.brightness)
-        self.final_shader:send("uContrast", resolved.contrast)
-        self.final_shader:send("uSaturation", resolved.saturation)
-        self.final_shader:send("uTintColor", self._tint_uniform)
+        self:_send_final_uniforms(scene_canvas, false, 0, resolved)
         self:_draw_fullscreen(
             scene_canvas, output_canvas, self.final_shader)
         graphics.setShader()
@@ -750,19 +775,8 @@ function PostProcess:resolve(scene_canvas, output_canvas, state, view)
             end
         end
 
-        self._tint_uniform[1] = resolved.tint_r
-        self._tint_uniform[2] = resolved.tint_g
-        self._tint_uniform[3] = resolved.tint_b
-        self.final_shader:send(
-            "uBloomTexture", bloom_active and self.bloom_a or scene_canvas)
-        self.final_shader:send("uBloomEnabled", bloom_active and 1 or 0)
-        self.final_shader:send(
-            "uBloomIntensity", resolved.bloom_intensity)
-        self.final_shader:send("uExposure", resolved.exposure)
-        self.final_shader:send("uBrightness", resolved.brightness)
-        self.final_shader:send("uContrast", resolved.contrast)
-        self.final_shader:send("uSaturation", resolved.saturation)
-        self.final_shader:send("uTintColor", self._tint_uniform)
+        self:_send_final_uniforms(bloom_active and self.bloom_a or scene_canvas,
+            bloom_active, resolved.bloom_intensity, resolved)
         self:_draw_fullscreen(scene_canvas, output_canvas, self.final_shader)
         pass_count = pass_count + 1
         graphics.setShader()

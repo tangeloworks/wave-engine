@@ -9,7 +9,5 @@ First public version, for LÖVE 11.5.
   UI editor.
 - 3D showcase: a sandbox on the Robot 64 Engine place using the RBX renderer,
   physics and character controller.
-- Optional RBX renderer and rigid-body physics, with regression suites
-  (`RBX_TEST=1 love .`).
+- Optional RBX renderer and rigid-body physics.
 - `bootstrap.lua` for using the engine as a Git submodule of another project.
-- `WAVE_SMOKE_FRAMES` for scripted start-up checks.

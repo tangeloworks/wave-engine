@@ -3,8 +3,9 @@
 local ShadowPoseBatch={}
 local shadow_array=require('engine/graphics/rbx/runtime/shadow_array')
 local MAX_POSES=12
-local MIN_SOURCES=4
-local MIN_VERTICES=768
+local MIN_SOURCES=3
+local MAX_VERTICES=4096
+local SETTLE_REFRESHES=8
 local ZERO={0,0,0,0}
 local format={{'VertexPosition','float',3},{'VertexTexCoord','float',2},
     {'VertexColor','float',4},{'ShadowPoseIndex','float',1}}
@@ -48,14 +49,19 @@ local function has_supported_format(mesh)
     return true
 end
 
-local function source(command,index)
-    if command.shadow_static_member==true or command.kind~='textured'
+local function source_texture(command)
+    if not command or command.shadow_static_member==true or command.kind~='textured'
         or command.alpha_test~=true or command.unstable_shadow_index_map
         or command.ranges and #command.ranges>0 or not command.rigid_pose
         or not command.mesh then
         return nil
     end
+    return command.mesh:getTexture()
+end
+
+local function source(command,index,texture)
     local mesh=command.mesh
+    if mesh:getDrawRange() then return nil end
     local vertex_map=mesh:getVertexMap()
     if mesh:getDrawMode()~='triangles' or (vertex_map and #vertex_map>0)
         or not has_supported_format(mesh) then
@@ -63,7 +69,6 @@ local function source(command,index)
     end
     local vertices=mesh:getVertexCount()
     if vertices<3 or vertices%3~=0 then return nil end
-    local texture=mesh:getTexture()
     if not texture or (texture.getTextureType
         and texture:getTextureType()~='2d') then
         return nil
@@ -103,14 +108,14 @@ local function same_geometry(entry,group)
     return true
 end
 
-local function snapshot(group,command)
+local function snapshot(group)
     local sources={}
     for index,source_row in ipairs(group.sources) do
         sources[index]={mesh=source_row.mesh,version=source_row.version,
             vertices=source_row.vertices}
     end
     local first=group.sources[1]
-    return {command=command,texture=first.texture,
+    return {texture=first.texture,
         alpha_threshold=first.alpha_threshold,
         ignore_texture_alpha=first.ignore_texture_alpha,
         flip_u=first.flip_u,flip_v=first.flip_v,
@@ -211,30 +216,33 @@ end
 
 local function select_group(core,group,previous,used,current,replacements,selected,stats)
     local entry,entry_index=find_previous(previous,used,group)
-    local built=false
-    if not entry then
+    if entry_index then
+        used[entry_index]=true
+    else
+        entry=snapshot(group)
+    end
+    current[#current+1]=entry
+    if not entry.command then
+        -- Short-lived groups (e.g. a blinking character) stay on direct draws.
+        entry.age=(entry.age or 0)+1
+        if entry.age<SETTLE_REFRESHES or entry.failed then return false end
         local command,error_message=build(group)
         if not command then
+            entry.failed=true
             stats.pose_batch_error=tostring(error_message)
             return false
         end
-        entry=snapshot(group,command)
-        built=true
-    end
-    if not update_pose_packet(entry,group) then
-        if built then release_entry(entry) end
-        stats.pose_batch_error='invalid_pose_or_bounds'
-        return false
-    end
-    if entry_index then
-        used[entry_index]=true
-        stats.pose_batch_geometry_reuses=(stats.pose_batch_geometry_reuses or 0)+1
-    else
+        entry.command=command
         stats.pose_batch_actual_mesh_builds=(stats.pose_batch_actual_mesh_builds or 0)+1
         stats.pose_batch_upload_bytes=(stats.pose_batch_upload_bytes or 0)+group.vertices*40
         if core._note_gpu_upload_bytes then core:_note_gpu_upload_bytes(group.vertices*40) end
+    else
+        stats.pose_batch_geometry_reuses=(stats.pose_batch_geometry_reuses or 0)+1
     end
-    current[#current+1]=entry
+    if not update_pose_packet(entry,group) then
+        stats.pose_batch_error='invalid_pose_or_bounds'
+        return false
+    end
     local first=group.sources[1]
     replacements[first.index]=entry.command
     for _,source_row in ipairs(group.sources) do selected[source_row.index]=true end
@@ -243,7 +251,7 @@ end
 
 function ShadowPoseBatch.compact(core,commands)
     if not ShadowPoseBatch.enabled(core) or not core._directional_shadow_pose_batch_shader
-        or not love.data then
+        or not love.data or not jit then
         ShadowPoseBatch.release(core)
         return commands
     end
@@ -254,15 +262,19 @@ function ShadowPoseBatch.compact(core,commands)
     local current,used,replacements,selected={}, {}, {}, {}
     local source_count,batch_count,vertex_count=0,0,0
     local index=1
-    while index<=#commands do
-        local first=source(commands[index],index)
+    while index+MIN_SOURCES-1<=#commands do
+        -- Skip isolated textures before reading back any vertex maps.
+        local texture=source_texture(commands[index])
+        local first=texture and source_texture(commands[index+1])==texture
+            and source_texture(commands[index+2])==texture
+            and source(commands[index],index,texture)
         if not first then
             index=index+1
         else
             local run={first}
             local next_index=index+1
-            while next_index<=#commands do
-                local next_source=source(commands[next_index],next_index)
+            while source_texture(commands[next_index])==texture do
+                local next_source=source(commands[next_index],next_index,texture)
                 if not next_source or not compatible(first,next_source) then break end
                 run[#run+1]=next_source
                 next_index=next_index+1
@@ -281,7 +293,7 @@ function ShadowPoseBatch.compact(core,commands)
                     group.vertices=group.vertices+source_row.vertices
                 end
                 if #group.sources>=MIN_SOURCES
-                    and group.vertices>=MIN_VERTICES
+                    and group.vertices<=MAX_VERTICES
                     and select_group(core,group,previous,used,current,
                         replacements,selected,stats) then
                     source_count=source_count+#group.sources

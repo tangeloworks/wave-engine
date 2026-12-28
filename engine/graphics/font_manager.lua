@@ -95,6 +95,7 @@ FontManager.PRIORITY_OFFSCREEN = 3
 
 FontManager.FALLBACK_ARABIC = "NotoSansArabic-Regular.ttf"
 FontManager.FALLBACK_BROAD = "NotoSansJP-Regular.otf"
+FontManager.FALLBACK_CJK = "NotoSansCJKjp-Regular.otf"
 FontManager.FALLBACK_LATIN = "OpenSansPX.ttf"
 
 local FILEDATA_CAP_BYTES = 32 * 1024 * 1024
@@ -150,6 +151,7 @@ local FONT_RENDER_PROFILE = {
     ["poppins-regular.ttf"] = { pixel = false, remediate = false },
     ["poppins-black.ttf"] = { pixel = false, remediate = false },
     ["notosansarabic-regular.ttf"] = { pixel = false, remediate = false },
+    ["notosanscjkjp-regular.otf"] = { pixel = false, remediate = false },
     -- retain the profile for projects that provide this optional font
     ["opensanspx.ttf"] = { pixel = false, remediate = false },
     ["pixel_promise.ttf"] = { pixel = true },

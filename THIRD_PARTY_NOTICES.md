@@ -26,6 +26,7 @@ files listed, either as a separate file or in the source header.
 | --- | --- | --- | --- |
 | Poppins | The Poppins Project Authors | SIL Open Font License 1.1 | `engine/assets/fonts/POPPINS-LICENSE.txt` |
 | Noto Sans Arabic | The Noto Project Authors | SIL Open Font License 1.1 | `engine/assets/fonts/NOTO-ARABIC-LICENSE.txt` |
+| [Noto Sans CJK JP Regular](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf) | Adobe | SIL Open Font License 1.1 | `engine/assets/fonts/NOTO-CJK-LICENSE.txt` |
 | Scrambled Eggs Bold | VEXED | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `projects/showcase2d/assets/fonts/Scrambled_Eggs_Bold.ttf` |
 
 ## Images
@@ -33,15 +34,19 @@ files listed, either as a separate file or in the source header.
 | Asset | Author | License | Location |
 | --- | --- | --- | --- |
 | [Input Prompts](https://kenney.nl/assets/input-prompts) | Kenney | CC0 1.0 | `engine/assets/img/inputsprites/` |
+| [Doodle Icons](https://doodle.oreoui.com/) (static and animated SVGs) | Nicole Tang | MIT | `engine/assets/icons/DOODLE-LICENSE.txt` |
+| [dooicons](https://dooicons.vercel.app/) (stroke SVGs) | dooicons | MIT | `engine/assets/icons/DOOICONS-LICENSE.txt` |
 
-## Showcase 3D
+## Optional showcases
+
+The example paths refer to the separate `wave-showcases` checkout. The gallery in `media/` shows the 2D example and Scrambled Eggs Bold.
 
 | Content | Author | Location |
 | --- | --- | --- |
 | Robot 64 and the Robot 64 Engine place, its meshes, textures, sounds, interface and character rig; Lua ported from its scripts | zKevin | `projects/showcase3d/robot64/` |
 | Material, stud surface and built-in mesh textures | Roblox | `projects/showcase3d/robot64/assets/rbx/` |
 
-See [projects/showcase3d/robot64/NOTICE.md](projects/showcase3d/robot64/NOTICE.md).
+See `projects/showcase3d/robot64/NOTICE.md` in that checkout.
 
 LÖVE and LuaJIT are not included in this repository. When you distribute a
 fused executable, include LÖVE's `license.txt` as well.

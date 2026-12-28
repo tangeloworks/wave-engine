@@ -132,6 +132,7 @@ end
 ---saved successfully yet silently become inert because of an activation
 ---dead-zone
 function CFG.postfx_active()
+    if platform and platform.is_lovepotion then return false end
     local cb = CFG.setting_value('colorblind', 'none')
     local grayscale = CFG.setting_value('grayscale', false) == true
     local high_contrast = CFG.setting_value('high_contrast', false) == true
@@ -543,7 +544,7 @@ CFG:getSetting('stretch').changed = stretch_changed
 timers.after(0, request_postfx_pipeline_update)
 
 function CFG.on_window_resized(w, h, refresh)
-    if refresh then return end
+    if refresh or (platform and platform.is_console) then return end
     -- Entering fullscreen must not replace the windowed resolution preference
     -- with desktop dimensions, returning to windowed uses that preference
     if CFG:getSetting('fullscreen').value ~= 'windowed' then return end

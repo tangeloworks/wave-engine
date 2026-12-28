@@ -1,11 +1,13 @@
-if rawget(_G, "WAVE_TEST_MODE") then
-    return require("engine/graphics/rbx/tests/run")
+-- conf.lua picks the project before LÖVE loads this entry point
+local project_name = rawget(_G, "WAVE_PROJECT_NAME")
+if not project_name then
+    function love.draw()
+        love.graphics.clear(0.06, 0.08, 0.12)
+        love.graphics.printf("Wave Engine\n\nCreate projects/mygame/config.lua and main.lua to begin.\n"
+            .. "Open docs/index.html for a starter project.", 24, 108,
+            love.graphics.getWidth() - 48, "center")
+    end
+    return
 end
 
--- conf.lua picks the project before LÖVE loads this entry point
-local project_name = assert(rawget(_G, "WAVE_PROJECT_NAME"),
-    "conf.lua must select a project before main.lua runs")
-
-local program = require("engine").start(project_name)
-require("engine/runtime/smoke").from_environment()
-return program
+return require("engine").start(project_name)

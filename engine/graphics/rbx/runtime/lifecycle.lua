@@ -25,6 +25,7 @@ local MAP_RESOURCE_FIELDS = {
     "_directional_shadow_static_commands",
     "_directional_shadow_owned_resources",
     "_directional_shadow_array_cache",
+    "_directional_shadow_pose_batch_cache",
     "_static_local_light_clusters",
     "_surface_gui_entries",
     "_visible_surface_gui_batches",
@@ -88,6 +89,7 @@ local RENDERER_RESOURCE_FIELDS = {
     "_directional_shadow_instanced_shader",
     "_directional_shadow_textured_shader",
     "_directional_shadow_array_shader",
+    "_directional_shadow_pose_batch_shader",
     "_directional_shadow_instanced_mesh_shader",
     "_directional_shadow_shared_pose_instanced_mesh_shader",
     "_directional_shadow_atlas",
@@ -136,6 +138,7 @@ local MAP_PROTECT_SKIP_FIELDS = {
 
 local SKIP_TREE_KEYS = {
     _shadow_array_sources = true, -- non-owning geometry/texture identity snapshots
+    _shadow_pose_batch_sources = true,
     _core = true,
     _renderer = true,
     -- UI bridge nodes point back to their renderer for event/property routing

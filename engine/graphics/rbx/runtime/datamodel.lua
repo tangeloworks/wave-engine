@@ -1794,6 +1794,8 @@ end
 
 -- raycast filter caches are only valid within one epoch
 local hierarchy_epoch = 0
+-- what else the core ids below an instance depend on: links to parts and destroyed children
+local core_link_epoch = 0
 
 -- ray counters. two integer adds next to a broadphase traversal is unmeasurable, and
 -- "how many rays does a frame actually cast" is otherwise unknowable without a profiler
@@ -3093,7 +3095,7 @@ local function get_part_property(instance, key)
     end
 
     if get_runtime_part_property_value then
-        return get_runtime_part_property_value(core, part, key)
+        return (get_runtime_part_property_value(core, part, key))
     end
     return nil
 end
@@ -3756,6 +3758,7 @@ function InstanceMethods:Destroy()
             rawset(node._children[child_index], "_parent", nil)
             node._children[child_index] = nil
         end
+        core_link_epoch = core_link_epoch + 1
         node._child_name_map = {}
         node._destroyed = true
         local core_handle = rawget(node, "_core_handle")
@@ -3964,6 +3967,52 @@ local function collect_core_ids(inst, set)
     end
 end
 
+-- a game ignores the same few instances with every region query, so each short list of them
+-- keeps its id set until one of the epochs moves. one node per listed instance, in order,
+-- and weak keys: a kept set must not hold a retired world
+local WEAK_KEYS = { __mode = "k" }
+local MAX_IGNORE_LIST, MAX_KEPT_IGNORE_SETS = 8, 64
+local ignore_root, ignore_epoch, kept_ignore_sets = nil, nil, 0
+
+local function new_ignore_node()
+    return { ids = false, longer = setmetatable({}, WEAK_KEYS) }
+end
+
+local function kept_ignore_node(list)
+    local epoch = hierarchy_epoch + core_link_epoch
+    if ignore_epoch ~= epoch or kept_ignore_sets >= MAX_KEPT_IGNORE_SETS then
+        ignore_root, ignore_epoch, kept_ignore_sets = new_ignore_node(), epoch, 0
+    end
+    if #list > MAX_IGNORE_LIST then return nil end
+    local node = ignore_root
+    for i = 1, #list do
+        local inst = list[i]
+        if getmetatable(inst) ~= instance_mt then return nil end
+        local longer = node.longer[inst]
+        if not longer then
+            longer = new_ignore_node()
+            node.longer[inst] = longer
+        end
+        node = longer
+    end
+    return node
+end
+
+-- the core ids below one instance or a list of them, only to be read
+local function ignored_core_ids(ignore)
+    local list = ignore
+    if type(ignore) ~= "table" or getmetatable(ignore) ~= nil then list = { ignore } end
+    local node = kept_ignore_node(list)
+    if node and node.ids then return node.ids end
+    local ids = {}
+    for i = 1, #list do collect_core_ids(list[i], ids) end
+    if node then
+        node.ids = ids
+        kept_ignore_sets = kept_ignore_sets + 1
+    end
+    return ids
+end
+
 -- -> (filter_ids, include, respect). takes RaycastParams, {FilterType=...}, or a legacy tuple
 local function normalize_raycast_filter(params)
     if type(params) ~= "table" then
@@ -4102,12 +4151,12 @@ local function workspace_raycast_method(self, origin, direction, params)
         return nil
     end
     local facade = core:_get_or_create_part_proxy(hit.part)
-    return RBX.RaycastResult._new(
+    return (RBX.RaycastResult._new(
         facade,
         hit.px, hit.py, hit.pz,
         hit.nx, hit.ny, hit.nz,
         hit.distance,
-        material_enum_for(hit.part))
+        material_enum_for(hit.part)))
 end
 
 local function workspace_find_parts_in_region3_method(self, region, ignore, maxParts)
@@ -4119,17 +4168,8 @@ local function workspace_find_parts_in_region3_method(self, region, ignore, maxP
     if not minx then
         return {}
     end
-    local ignore_ids
-    if ignore ~= nil then
-        ignore_ids = {}
-        if type(ignore) == "table" and getmetatable(ignore) == nil then
-            for i = 1, #ignore do collect_core_ids(ignore[i], ignore_ids) end
-        else
-            collect_core_ids(ignore, ignore_ids)
-        end
-    end
     local parts, n = core:_physics_region_parts(minx, miny, minz, maxx, maxy, maxz, {
-        ignore_ids = ignore_ids,
+        ignore_ids = ignore ~= nil and ignored_core_ids(ignore) or nil,
         max_parts = tonumber(maxParts) or nil,
     })
     local out = {}
@@ -4175,7 +4215,7 @@ local function index_instance(instance, key)
         return get_signal(instance, key)
     end
     if key == "Parent" then
-        return rawget(instance, "_parent")
+        return (rawget(instance, "_parent"))
     end
     if key == "Name" then
         return instance._name
@@ -4184,7 +4224,7 @@ local function index_instance(instance, key)
         return instance._class_name
     end
     if key == "Referent" then
-        return rawget(instance, "_referent")
+        return (rawget(instance, "_referent"))
     end
     -- bound framework element, set by RBX:_gui_bridge_link_datamodel
     if key == "element" then
@@ -4231,7 +4271,7 @@ local function index_instance(instance, key)
         if key == "CoordinateFrame" then key = "CFrame"
         elseif key == "focus" then key = "Focus" end
         if key == "CFrame" or key == "Focus" or key == "CameraType" or key == "FieldOfView" or key == "ViewportSize" then
-            return get_camera_instance_property(instance, key)
+            return (get_camera_instance_property(instance, key))
         end
         if key == "ViewportPointToRay" or key == "ScreenPointToRay" then
             return camera_viewport_point_to_ray_method
@@ -4242,31 +4282,33 @@ local function index_instance(instance, key)
             return get_signal(instance, key)
         end
     end
-    local rope_property, rope_value = ROPE.public_value(instance, key)
-    if rope_property then return rope_value end
-    local attachment_property, attachment_value =
-        LOCAL_LIGHT.public_attachment_value(instance, key)
-    if attachment_property then
-        return attachment_value
-    end
-    local face_property, face_value = FACE_TEXTURE.public_value(instance, key)
-    if face_property then
-        return face_value
-    end
-    local mesh_property, mesh_value =
-        FACE_TEXTURE.legacy_mesh.public_value(instance, key)
-    if mesh_property then
-        return mesh_value
-    end
-    local surface_property, surface_value =
-        FACE_TEXTURE.surface_appearance.public_value(instance, key)
-    if surface_property then
-        return surface_value
-    end
+    -- only parts have a core handle, and none of the class hooks answers for a part
     if rawget(instance, "_core_handle") then
         local part_value = get_part_property(instance, key)
         if part_value ~= nil then
             return part_value
+        end
+    else
+        local rope_property, rope_value = ROPE.public_value(instance, key)
+        if rope_property then return rope_value end
+        local attachment_property, attachment_value =
+            LOCAL_LIGHT.public_attachment_value(instance, key)
+        if attachment_property then
+            return attachment_value
+        end
+        local face_property, face_value = FACE_TEXTURE.public_value(instance, key)
+        if face_property then
+            return face_value
+        end
+        local mesh_property, mesh_value =
+            FACE_TEXTURE.legacy_mesh.public_value(instance, key)
+        if mesh_property then
+            return mesh_value
+        end
+        local surface_property, surface_value =
+            FACE_TEXTURE.surface_appearance.public_value(instance, key)
+        if surface_property then
+            return surface_value
         end
     end
     if key == "CollisionGroupId" and not rawget(instance, "_core_handle")
@@ -4292,9 +4334,8 @@ local function index_instance(instance, key)
     return nil
 end
 
-function instance_mt.__index(instance, key)
-    return index_instance(instance, key)
-end
+-- assigned directly, a wrapper would add a tail call to every property read
+instance_mt.__index = index_instance
 
 function instance_mt.__newindex(instance, key, value)
     -- reject before rope wake/invalidation and before any property notifications
@@ -4435,6 +4476,10 @@ function instance_mt.__newindex(instance, key, value)
             return
         end
     end
+    -- parts first, none of the class hooks below accepts a write to a part
+    if rawget(instance, "_core_handle") and set_part_property(instance, key, value) then
+        return
+    end
     if ROPE.write(instance, key, value) then
         fire_property_changed(instance, key)
         return
@@ -4456,9 +4501,6 @@ function instance_mt.__newindex(instance, key, value)
         return
     end
     if FACE_TEXTURE.surface_appearance.apply_write(instance, key, value) then
-        return
-    end
-    if rawget(instance, "_core_handle") and set_part_property(instance, key, value) then
         return
     end
     if not rawget(instance, "_core_handle") and is_base_part_class(rawget(instance, "_class_name"))
@@ -4701,6 +4743,7 @@ function DataModel:_link_core_handle(instance, part)
         return instance
     end
     rawset(instance, "_core_handle", part)
+    if rawget(instance, "_core_handle_id") ~= part._id then core_link_epoch = core_link_epoch + 1 end
     rawset(instance, "_core_handle_id", part._id)
     rawset(instance, "_referent", part._map_referent or rawget(instance, "_referent"))
     part._instance_node = instance

@@ -45,17 +45,18 @@ local fonts = {}
 local function font(name, size)
     size = math.max(6, math.floor(size + 0.5))
     local path = name and FontManager.resolve_path(name)
-    local key = tostring(path or name) .. ":" .. size
+    local dpi = love.graphics.getDPIScale()
+    local key = tostring(path or name) .. ":" .. size .. ":" .. dpi
     local cached = fonts[key]
     if cached then return cached end
     local ok, created = false, nil
     if path and path == FontManager.default_path then
-        created = FontManager.get(path, size)
+        created = FontManager.get(path, size, nil, dpi)
         ok = true
     elseif path then
-        ok, created = pcall(love.graphics.newFont, path, size)
+        ok, created = pcall(love.graphics.newFont, path, size, "normal", dpi)
     end
-    if not ok or not created then created = love.graphics.newFont(size) end
+    if not ok or not created then created = love.graphics.newFont(size, "normal", dpi) end
     created:setFilter("linear", "linear")
     fonts[key] = created
     return created

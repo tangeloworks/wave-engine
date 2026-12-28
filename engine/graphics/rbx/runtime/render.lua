@@ -18,6 +18,8 @@ RBX._uniform_packets = RBX._uniform_packets
     or runtime_require("uniform_packet.lua")
 RBX._contact_ao = RBX._contact_ao or runtime_require("contact_ao.lua")
 RBX._constraint_visuals = RBX._constraint_visuals or runtime_require("constraint_visuals.lua")
+RBX._submit_gpu = RBX._submit_gpu or runtime_require("gpu_submit.lua")
+RBX._sky_visibility = RBX._sky_visibility or runtime_require("sky_clip.lua")
 
 local function release_render_resource(resource)
     if resource and type(resource.release) == "function" then
@@ -1469,10 +1471,39 @@ function RBX:_bake_projected_face_ids(mesh_data, transform)
     return face_ids, context_key
 end
 
--- exact unrolled equivalent of transform_local_bounds. keep the same corner
--- order and arithmetic association as the generic helper, but avoid three
--- temporary arrays, eight Lua calls, and 48 math.min/max calls for every part
--- during contact/batch bounds collection
+-- the corner order of transform_local_bounds. the first corner keeps its zero sign
+-- on a tie, a nan first corner sticks and later ones are skipped
+local function transform_bounds_by_corner(px, py, pz,
+        rx, ry, rz, ux, uy, uz, bx, by, bz,
+        x0, x1, y0, y1, z0, z1)
+    local min_x, min_y, min_z, max_x, max_y, max_z
+    for corner = 0, 7 do
+        local x = corner < 4 and x0 or x1
+        local y = corner % 4 < 2 and y0 or y1
+        local z = corner % 2 < 1 and z0 or z1
+        local world_x = px + rx * x + ux * y + bx * z
+        local world_y = py + ry * x + uy * y + by * z
+        local world_z = pz + rz * x + uz * y + bz * z
+        if corner == 0 then
+            min_x, min_y, min_z = world_x, world_y, world_z
+            max_x, max_y, max_z = world_x, world_y, world_z
+        end
+        if world_x < min_x then min_x = world_x end
+        if world_y < min_y then min_y = world_y end
+        if world_z < min_z then min_z = world_z end
+        if world_x > max_x then max_x = world_x end
+        if world_y > max_y then max_y = world_y end
+        if world_z > max_z then max_z = world_z end
+    end
+    return {
+        min_x = min_x, min_y = min_y, min_z = min_z,
+        max_x = max_x, max_y = max_y, max_z = max_z,
+    }
+end
+
+-- exact equivalent of transform_local_bounds. rounded addition is monotonic in
+-- each operand, so the extreme corner is the sum of the extreme products. no
+-- branch per corner either: sixteen live floats at a side exit cannot be traced
 local function transform_bounds_exact(px, py, pz,
         rx, ry, rz, ux, uy, uz, bx, by, bz,
         local_bounds,
@@ -1484,81 +1515,20 @@ local function transform_bounds_exact(px, py, pz,
     local y1 = (bounds.max_y or 0.5) * scale_y
     local z0 = (bounds.min_z or -0.5) * scale_z
     local z1 = (bounds.max_z or 0.5) * scale_z
-    local world_x = px + rx * x0 + ux * y0 + bx * z0
-    local world_y = py + ry * x0 + uy * y0 + by * z0
-    local world_z = pz + rz * x0 + uz * y0 + bz * z0
-    local min_x, min_y, min_z = world_x, world_y, world_z
-    local max_x, max_y, max_z = world_x, world_y, world_z
-
-    world_x = px + rx * x0 + ux * y0 + bx * z1
-    world_y = py + ry * x0 + uy * y0 + by * z1
-    world_z = pz + rz * x0 + uz * y0 + bz * z1
-    if world_x < min_x then min_x = world_x end
-    if world_y < min_y then min_y = world_y end
-    if world_z < min_z then min_z = world_z end
-    if world_x > max_x then max_x = world_x end
-    if world_y > max_y then max_y = world_y end
-    if world_z > max_z then max_z = world_z end
-
-    world_x = px + rx * x0 + ux * y1 + bx * z0
-    world_y = py + ry * x0 + uy * y1 + by * z0
-    world_z = pz + rz * x0 + uz * y1 + bz * z0
-    if world_x < min_x then min_x = world_x end
-    if world_y < min_y then min_y = world_y end
-    if world_z < min_z then min_z = world_z end
-    if world_x > max_x then max_x = world_x end
-    if world_y > max_y then max_y = world_y end
-    if world_z > max_z then max_z = world_z end
-
-    world_x = px + rx * x0 + ux * y1 + bx * z1
-    world_y = py + ry * x0 + uy * y1 + by * z1
-    world_z = pz + rz * x0 + uz * y1 + bz * z1
-    if world_x < min_x then min_x = world_x end
-    if world_y < min_y then min_y = world_y end
-    if world_z < min_z then min_z = world_z end
-    if world_x > max_x then max_x = world_x end
-    if world_y > max_y then max_y = world_y end
-    if world_z > max_z then max_z = world_z end
-
-    world_x = px + rx * x1 + ux * y0 + bx * z0
-    world_y = py + ry * x1 + uy * y0 + by * z0
-    world_z = pz + rz * x1 + uz * y0 + bz * z0
-    if world_x < min_x then min_x = world_x end
-    if world_y < min_y then min_y = world_y end
-    if world_z < min_z then min_z = world_z end
-    if world_x > max_x then max_x = world_x end
-    if world_y > max_y then max_y = world_y end
-    if world_z > max_z then max_z = world_z end
-
-    world_x = px + rx * x1 + ux * y0 + bx * z1
-    world_y = py + ry * x1 + uy * y0 + by * z1
-    world_z = pz + rz * x1 + uz * y0 + bz * z1
-    if world_x < min_x then min_x = world_x end
-    if world_y < min_y then min_y = world_y end
-    if world_z < min_z then min_z = world_z end
-    if world_x > max_x then max_x = world_x end
-    if world_y > max_y then max_y = world_y end
-    if world_z > max_z then max_z = world_z end
-
-    world_x = px + rx * x1 + ux * y1 + bx * z0
-    world_y = py + ry * x1 + uy * y1 + by * z0
-    world_z = pz + rz * x1 + uz * y1 + bz * z0
-    if world_x < min_x then min_x = world_x end
-    if world_y < min_y then min_y = world_y end
-    if world_z < min_z then min_z = world_z end
-    if world_x > max_x then max_x = world_x end
-    if world_y > max_y then max_y = world_y end
-    if world_z > max_z then max_z = world_z end
-
-    world_x = px + rx * x1 + ux * y1 + bx * z1
-    world_y = py + ry * x1 + uy * y1 + by * z1
-    world_z = pz + rz * x1 + uz * y1 + bz * z1
-    if world_x < min_x then min_x = world_x end
-    if world_y < min_y then min_y = world_y end
-    if world_z < min_z then min_z = world_z end
-    if world_x > max_x then max_x = world_x end
-    if world_y > max_y then max_y = world_y end
-    if world_z > max_z then max_z = world_z end
+    local min_x = px + math.min(rx * x0, rx * x1) + math.min(ux * y0, ux * y1) + math.min(bx * z0, bx * z1)
+    local min_y = py + math.min(ry * x0, ry * x1) + math.min(uy * y0, uy * y1) + math.min(by * z0, by * z1)
+    local min_z = pz + math.min(rz * x0, rz * x1) + math.min(uz * y0, uz * y1) + math.min(bz * z0, bz * z1)
+    local max_x = px + math.max(rx * x0, rx * x1) + math.max(ux * y0, ux * y1) + math.max(bx * z0, bx * z1)
+    local max_y = py + math.max(ry * x0, ry * x1) + math.max(uy * y0, uy * y1) + math.max(by * z0, by * z1)
+    local max_z = pz + math.max(rz * x0, rz * x1) + math.max(uz * y0, uz * y1) + math.max(bz * z0, bz * z1)
+    -- min and max may return either zero, and either operand next to a nan. the sign of
+    -- a zero only shows in a zero result, and nan or infinity always reaches this sum
+    local sum = max_x - min_x + (max_y - min_y) + (max_z - min_z) + (x1 - x0) + (y1 - y0) + (z1 - z0)
+    if sum - sum ~= 0 or not (math.abs(min_x * min_y * min_z * max_x * max_y * max_z) > 0) then
+        return transform_bounds_by_corner(px, py, pz,
+            rx, ry, rz, ux, uy, uz, bx, by, bz,
+            x0, x1, y0, y1, z0, z1)
+    end
     return {
         min_x = min_x, min_y = min_y, min_z = min_z,
         max_x = max_x, max_y = max_y, max_z = max_z,
@@ -5345,6 +5315,7 @@ function RBX:_append_part_material_batch(batch_map, part, capture_pose)
 end
 
 local shadow_array_vertices=require('engine/graphics/rbx/runtime/shadow_array')
+local shadow_pose_batch=require('engine/graphics/rbx/runtime/shadow_pose_batch')
 function RBX:_update_material_primitive_pose(item, part)
     local recipe = item._material_pose_recipe
     if not recipe or not recipe.data then return false end
@@ -6756,9 +6727,54 @@ function RBX._textured_vertices_have_unit_alpha(vertices)
     return true
 end
 
+-- Material bounds describe light selection and can omit decal vertices.
+-- Use the actual immutable upload stream for colour visibility instead.
+local function texture_region_bounds(vertices, first, last)
+    local flat = vertices.vbuf
+    local box = { min_x=math.huge, min_y=math.huge, min_z=math.huge,
+        max_x=-math.huge, max_y=-math.huge, max_z=-math.huge }
+    for index = first, last do
+        local x, y, z
+        if flat then
+            local offset = (index - 1) * 20
+            x, y, z = flat[offset], flat[offset+1], flat[offset+2]
+        else
+            local row = vertices[index]
+            x, y, z = row[1], row[2], row[3]
+        end
+        if not RBX._is_finite_number(x) or not RBX._is_finite_number(y)
+            or not RBX._is_finite_number(z) then return nil end
+        expand_bounds_with_point(box, x, y, z)
+    end
+    -- Allow for float rounding in camera-relative shader coordinates.
+    local margin = 0.01 + 0.00001 * math.max(-box.min_x, -box.min_y, -box.min_z,
+        box.max_x, box.max_y, box.max_z)
+    box.min_x, box.min_y, box.min_z = box.min_x-margin, box.min_y-margin, box.min_z-margin
+    box.max_x, box.max_y, box.max_z = box.max_x+margin, box.max_y+margin, box.max_z+margin
+    return finalize_bounds(box)
+end
+
+function RBX._static_texture_cull_bounds(vertices, count)
+    if count == 0 then return nil end
+    -- Keep whole triangles together before indexing. Limit work on a camera
+    -- change to 64 regions per mesh, even for a large merged environment.
+    local size = math.max(36, 3 * math.ceil(count / (64 * 3)))
+    if count <= size then return texture_region_bounds(vertices, 1, count) end
+    local box = { min_x=math.huge, min_y=math.huge, min_z=math.huge,
+        max_x=-math.huge, max_y=-math.huge, max_z=-math.huge, regions={} }
+    for first = 1, count, size do
+        local part = texture_region_bounds(vertices, first, math.min(count, first + size - 1))
+        if not part then return nil end
+        box.regions[#box.regions + 1] = part
+        expand_bounds_with_point(box, part.min_x, part.min_y, part.min_z)
+        expand_bounds_with_point(box, part.max_x, part.max_y, part.max_z)
+    end
+    return finalize_bounds(box)
+end
+
 function RBX:_build_textured_batches_from_map(
     batch_map, reuse_by_key, defer_mesh_creation,
-    capture_cpu_vertices, immutable_static, mesh_usage)
+    capture_cpu_vertices, immutable_static, mesh_usage, mega)
     -- mutable pose chunks overwrite their entire payload on each visible
     -- pose. LÖVE's dynamic buffer path orphans a large mapped write, static
     -- buffers use glBufferSubData against the preceding draw's storage
@@ -6793,6 +6809,8 @@ function RBX:_build_textured_batches_from_map(
         local vcount = batch and rbx_vertex_list_count(batch.vertices) or 0
         if batch and vcount > 0 then
             local bounds = finalize_bounds(batch.bounds)
+            local color_bounds = mega and immutable_static
+                and RBX._static_texture_cull_bounds(batch.vertices, vcount)
             local sort_x = batch.sort_x
             local sort_y = batch.sort_y
             local sort_z = batch.sort_z
@@ -7208,6 +7226,7 @@ function RBX:_build_textured_batches_from_map(
                 sort_y = sort_y,
                 sort_z = sort_z,
                 bounds = bounds,
+                color_bounds = color_bounds,
                 shader = precomputed_shader,
                 shader_variant_id = shader_variant_id,
                 uniform_layout_id = uniform_layout_id,
@@ -7310,6 +7329,15 @@ function RBX:_build_textured_batches_from_map(
                     uniform_state_key = uniform_state_key,
                 }),
             }
+            -- Material bounds can omit decals. Track the actual uploaded
+            -- triangles with the same vertex version used by shadow meshes.
+            if immutable_static == false and mesh and not item.runtime_sampler_wrap_mode then
+                local box = RBX._static_texture_cull_bounds(batch.vertices, vcount)
+                if box then
+                    box.mesh, box.version = mesh, shadow_array_vertices.version(mesh)
+                    item.upload_bounds = box
+                end
+            end
             copy_surface_appearance_fields(item, batch)
             result[#result + 1] = item
             if batch.remote_texture_handle then
@@ -8156,19 +8184,18 @@ function RBX:_send_celestial_camera_uniforms(shader)
         clamp(tonumber(state.exposure_multiplier) or 1, 0.03125, 32))
 end
 
-function RBX:_draw_single_celestial(kind, direction)
-    if direction[2] < -0.30 then
-        -- below horizon, save fillrate
-        return false
-    end
+function RBX:_prepare_celestial(kind, direction, clip)
+    if not self:_should_show_celestial(kind) or direction[2] < -0.30 then return end
     local half_size = self:_celestial_half_size(kind)
-    if half_size <= 0 then
-        return false
-    end
+    if half_size <= 0 then return end
+    -- Keep lazy asset requests running even when the disc is offscreen.
     local texture = self:_celestial_texture_for(kind)
-    if not texture then
-        return false
+    if texture and RBX._sky_visibility.visible(clip, direction, half_size) then
+        return texture, half_size
     end
+end
+
+function RBX:_draw_single_celestial(kind, direction, texture, half_size)
     self._sky_celestial_shader:send("uCelestialDir", { direction[1], direction[2], direction[3] })
     local rx, ry, rz, ux, uy, uz = celestial_quad_basis(
         direction[1], direction[2], direction[3], half_size, self.sky_distance
@@ -8237,7 +8264,7 @@ function RBX:_draw_stars()
     return true
 end
 
-function RBX:_draw_celestial_bodies()
+function RBX:_draw_celestial_bodies(clip)
     if not self.sky_enabled or not self._sky_celestial_shader or not self._sky_celestial_quad_mesh then
         return
     end
@@ -8247,7 +8274,9 @@ function RBX:_draw_celestial_bodies()
     local moon_dir = state.moon_direction or { 0, -1, 0 }
 
     local drew_any = false
-    if self:_should_show_celestial("sun") or self:_should_show_celestial("moon") then
+    local sun, sun_size = self:_prepare_celestial("sun", sun_dir, clip)
+    local moon, moon_size = self:_prepare_celestial("moon", moon_dir, clip)
+    if sun or moon then
         love.graphics.setShader(self._sky_celestial_shader)
         self:_send_celestial_camera_uniforms(self._sky_celestial_shader)
         local prev_blend, prev_blend_alpha = love.graphics.getBlendMode()
@@ -8256,17 +8285,13 @@ function RBX:_draw_celestial_bodies()
         -- compositing would darken the entire quad. keep genuine texture alpha
         -- as an intensity mask, without color-keying or altering shared images
         love.graphics.setBlendMode("add", "alphamultiply")
-        if self:_should_show_celestial("sun") then
-            if self:_draw_single_celestial("sun", sun_dir) then
-                drew_any = true
-                self._frame_celestial_draw_count = (self._frame_celestial_draw_count or 0) + 1
-            end
+        if sun and self:_draw_single_celestial("sun", sun_dir, sun, sun_size) then
+            drew_any = true
+            self._frame_celestial_draw_count = (self._frame_celestial_draw_count or 0) + 1
         end
-        if self:_should_show_celestial("moon") then
-            if self:_draw_single_celestial("moon", moon_dir) then
-                drew_any = true
-                self._frame_celestial_draw_count = (self._frame_celestial_draw_count or 0) + 1
-            end
+        if moon and self:_draw_single_celestial("moon", moon_dir, moon, moon_size) then
+            drew_any = true
+            self._frame_celestial_draw_count = (self._frame_celestial_draw_count or 0) + 1
         end
         love.graphics.setBlendMode(prev_blend or "alpha", prev_blend_alpha or "alphamultiply")
     end
@@ -8290,6 +8315,7 @@ function RBX:_draw_skybox()
     end
 
     local sky_started = love.timer.getTime()
+    local clip = RBX._sky_visibility.prepare(self)
     -- the sky shaders multiply by the current colour, whatever the host drew
     -- last (UI panels, fades) must not tint the sky
     love.graphics.setColor(1, 1, 1, 1)
@@ -8306,7 +8332,7 @@ function RBX:_draw_skybox()
         love.graphics.setDepthMode("always", false)
         love.graphics.setMeshCullMode("none")
         love.graphics.clear(blank_color[1] or 0, blank_color[2] or 0, blank_color[3] or 0, 1, true, true)
-        self:_draw_celestial_bodies()
+        self:_draw_celestial_bodies(clip)
         if sky_started then
             self._frame_sky_draw_ms = (love.timer.getTime() - sky_started) * 1000
         end
@@ -8423,7 +8449,7 @@ function RBX:_draw_skybox()
             local key = SKYBOX_DRAW_ORDER[i]
             local mesh = self._sky_meshes[key]
             local status = face_status and face_status[key] or nil
-            if mesh then
+            if mesh and not (clip and clip[key]) then
                 if status == "blank" or status == "asset_load_failed"
                     or status == "default_blank" or status == "asset_pending" then
                     -- solid sky_blank_color, so blanks still pick up clocktime tint
@@ -8440,7 +8466,7 @@ function RBX:_draw_skybox()
     end
     -- restore for later passes (atlas/celestial)
     send_face_blank(0)
-    self:_draw_celestial_bodies()
+    self:_draw_celestial_bodies(clip)
     if sky_started then
         self._frame_sky_draw_ms = (love.timer.getTime() - sky_started) * 1000
     end
@@ -9408,6 +9434,13 @@ function RBX._construct(options, loading_owner)
             self._directional_shadow_textured_shader = caster_programs[3]
             self._directional_shadow_instanced_mesh_shader = caster_programs[4]
             self._directional_shadow_caster_supported = true
+            local batch_ok, batch_shader = pcall(newShader,
+                "#define RBX_SHADOW_POSE_BATCH 1\n" .. DIRECTIONAL_SHADOW_TEXTURED_CASTER_SHADER)
+            if batch_ok then
+                self._directional_shadow_pose_batch_shader = batch_shader
+            else
+                self._shadow_pose_batch_error = tostring(batch_shader)
+            end
             -- shared-pose instanced meshes are deliberately a separate program:
             -- ordinary casters keep their existing attributes and uniform set
             local shared_ok, shared = pcall(newShader,
@@ -14689,6 +14722,8 @@ function RBX:_draw_directional_shadow_commands(cascades, commands)
                 local shader, shared_pose_group
                 if command.kind == "textured" then
                     shader = self._directional_shadow_textured_shader
+                elseif command.kind == "rigid_pose_batch" then
+                    shader = self._directional_shadow_pose_batch_shader
                 elseif command.kind == "textured_array" then
                     shader = self._directional_shadow_array_shader
                 elseif command.kind == "instanced_mesh" then
@@ -14720,8 +14755,11 @@ function RBX:_draw_directional_shadow_commands(cascades, commands)
 
                 if command.kind == "textured" then
                     self:_send_rigid_chunk_uniforms(shader,command)
+                elseif command.kind == "rigid_pose_batch" then
+                    shader:send("uShadowPoseRows", unpack(command.pose_rows))
                 end
                 if command.kind == "textured"
+                    or command.kind == "rigid_pose_batch"
                     or command.kind == "textured_array"
                     or command.kind == "instanced_mesh" then
                     if command.kind == 'textured_array' and active_array ~= command.texture_array then
@@ -14803,6 +14841,7 @@ function RBX:_draw_directional_shadow_commands(cascades, commands)
         end
     end
     love.graphics.setScissor()
+    RBX._submit_gpu()
     return draw_calls, alpha_draw_calls
 end
 
@@ -14847,32 +14886,6 @@ function RBX:_update_directional_shadow_atlas()
     end
     local topology_key =
         self:_directional_shadow_command_topology_key()
-    local commands = self._directional_shadow_commands
-    if self._directional_shadow_command_key ~= topology_key
-        or type(commands) ~= "table" then
-        local ok, result = pcall(
-            self._rebuild_directional_shadow_commands,
-            self, topology_key)
-        if not ok then
-            self._directional_shadow_disabled_reason =
-                "shadow_command_build_failed"
-            self._directional_shadow_last_error = tostring(result)
-            self._directional_shadow_runtime_failed = true
-            self:_release_directional_shadow_atlas()
-            return false
-        end
-        commands = result
-    elseif not (self._mega_dynamic_instance_mesh
-        and self._mega_dynamic_cube_draw_mesh
-        and (self._mega_dynamic_instance_count or 0) > 0) then
-        local dynamic_chunks = self._scene_dynamic_chunks or {}
-        for index = 1, #dynamic_chunks do
-            local chunk = dynamic_chunks[index]
-            if chunk and chunk._cube_pose_dirty then
-                self:_ensure_dynamic_chunk_cube_pose(chunk)
-            end
-        end
-    end
     local atlas_key = table.concat({
         cascade_key,
         topology_key,
@@ -14905,10 +14918,48 @@ function RBX:_update_directional_shadow_atlas()
         return true
     end
 
+    -- Only a new atlas consumes these commands. Coalesce dynamic revisions
+    -- during reuse and build from the latest poses when the draw is due.
+    local commands = self._directional_shadow_commands
+    if self._directional_shadow_command_key ~= topology_key
+        or type(commands) ~= "table" then
+        local ok, result = pcall(
+            self._rebuild_directional_shadow_commands,
+            self, topology_key)
+        if not ok then
+            self._directional_shadow_disabled_reason =
+                "shadow_command_build_failed"
+            self._directional_shadow_last_error = tostring(result)
+            self._directional_shadow_runtime_failed = true
+            self:_release_directional_shadow_atlas()
+            return false
+        end
+        commands = result
+    elseif not (self._mega_dynamic_instance_mesh
+        and self._mega_dynamic_cube_draw_mesh
+        and (self._mega_dynamic_instance_count or 0) > 0) then
+        local dynamic_chunks = self._scene_dynamic_chunks or {}
+        for index = 1, #dynamic_chunks do
+            local chunk = dynamic_chunks[index]
+            if chunk and chunk._cube_pose_dirty then
+                self:_ensure_dynamic_chunk_cube_pose(chunk)
+            end
+        end
+    end
+
     local started = love.timer.getTime()
     local pushed = pcall(love.graphics.push, "all")
     local ok, draw_calls, alpha_draw_calls = pcall(function()
         self:_sync_directional_shadow_filtered_instances(commands)
+        if self._directional_shadow_pose_batch_shader and not self._shadow_pose_batch_error then
+            local packed, result = pcall(shadow_pose_batch.compact, self, commands)
+            if packed then
+                commands = result
+            else
+                self._shadow_pose_batch_error = tostring(result)
+                shadow_pose_batch.release(self)
+            end
+        end
         love.graphics.origin()
         love.graphics.setCanvas({
             self._directional_shadow_atlas,
@@ -14966,7 +15017,7 @@ function RBX:_update_directional_shadow_atlas()
 
     self._directional_shadow_atlas_key = atlas_key
     self._directional_shadow_atlas_topology = static_key
-    self._directional_shadow_atlas_time = now
+    self._directional_shadow_atlas_time = started
     self._directional_shadow_active = true
     self._directional_shadow_uniform_revision =
         (self._directional_shadow_uniform_revision or 0) + 1
@@ -17957,6 +18008,9 @@ local function render_scene_to_canvas(self, render_canvas, projection_width, pro
     self:_draw_scene_pass()
 
     if post_active then
+        -- Leave the HDR attachment before resolve pushes graphics state.
+        -- Otherwise its pop rebinds the scene and triggers a second MSAA resolve.
+        love.graphics.setCanvas(render_canvas)
         local resolved, resolve_error = post:resolve(
             scene_canvas, render_canvas, self.lighting_state, self)
         self._last_post_resolve_error = resolved
@@ -17983,7 +18037,7 @@ local function render_scene_to_canvas(self, render_canvas, projection_width, pro
     if self._draw_screen_guis then
         self:_draw_screen_guis(projection_width, projection_height)
     end
-    self:_draw_debug_overlay(projection_width, projection_height)
+    self:_draw_lighting_debug_visualizations(projection_width, projection_height)
 
 end
 
@@ -18028,6 +18082,45 @@ function RBX:_compute_letterbox_rect(content_width, content_height, target_width
     return (target_width - draw_width) * 0.5, (target_height - draw_height) * 0.5, draw_width, draw_height
 end
 
+do
+    local function view_range_by_corner(x0, x1, y0, y1, z0, z1, look_x, look_y, look_z)
+        local min_forward, max_forward, max_dist2 = math.huge, -math.huge, 0
+        for corner = 0, 7 do
+            local dx = corner % 2 < 1 and x0 or x1
+            local dy = corner % 4 < 2 and y0 or y1
+            local dz = corner < 4 and z0 or z1
+            local forward = dot(dx, dy, dz, look_x, look_y, look_z)
+            if forward < min_forward then min_forward = forward end
+            if forward > max_forward then max_forward = forward end
+            local d2 = dx * dx + dy * dy + dz * dz
+            if d2 > max_dist2 then max_dist2 = d2 end
+        end
+        return min_forward, max_forward, max_dist2
+    end
+
+    -- nearest and farthest box corner along the view and the largest squared distance.
+    -- exact for the same reason as transform_bounds_exact
+    function RBX._bounds_view_range(camera, bounds)
+        local look_x, look_y, look_z = camera:get_look_vector()
+        local x0, x1 = bounds.min_x - camera.x, bounds.max_x - camera.x
+        local y0, y1 = bounds.min_y - camera.y, bounds.max_y - camera.y
+        local z0, z1 = bounds.min_z - camera.z, bounds.max_z - camera.z
+        local min_forward = math.min(x0 * look_x, x1 * look_x) + math.min(y0 * look_y, y1 * look_y)
+            + math.min(z0 * look_z, z1 * look_z)
+        local max_forward = math.max(x0 * look_x, x1 * look_x) + math.max(y0 * look_y, y1 * look_y)
+            + math.max(z0 * look_z, z1 * look_z)
+        local max_dist2 = math.max(x0 * x0, x1 * x1) + math.max(y0 * y0, y1 * y1)
+            + math.max(z0 * z0, z1 * z1)
+        -- the sign of a zero, nan and infinity depend on the corner order
+        local sum = x0 + x1 + y0 + y1 + z0 + z1 + look_x + look_y + look_z
+            + min_forward + max_forward + max_dist2
+        if sum - sum ~= 0 or min_forward == 0 or max_forward == 0 then
+            return view_range_by_corner(x0, x1, y0, y1, z0, z1, look_x, look_y, look_z)
+        end
+        return min_forward, max_forward, max_dist2
+    end
+end
+
 function RBX._compute_dynamic_far_clip_for_bounds(camera, bounds, near_clip, far_clip, depth_clip_margin)
     local safe_near = math.max(0.05, tonumber(near_clip) or 0.5)
     local safe_far = math.max(safe_near + 32, tonumber(far_clip) or (safe_near + 32))
@@ -18035,43 +18128,7 @@ function RBX._compute_dynamic_far_clip_for_bounds(camera, bounds, near_clip, far
         return safe_far
     end
 
-    local look_x, look_y, look_z = camera:get_look_vector()
-    local corners = {
-        { bounds.min_x, bounds.min_y, bounds.min_z },
-        { bounds.max_x, bounds.min_y, bounds.min_z },
-        { bounds.min_x, bounds.max_y, bounds.min_z },
-        { bounds.max_x, bounds.max_y, bounds.min_z },
-        { bounds.min_x, bounds.min_y, bounds.max_z },
-        { bounds.max_x, bounds.min_y, bounds.max_z },
-        { bounds.min_x, bounds.max_y, bounds.max_z },
-        { bounds.max_x, bounds.max_y, bounds.max_z },
-    }
-
-    local function compute_forward_range()
-        local max_dist2 = 0
-        local min_forward = math.huge
-        local max_forward = -math.huge
-        for i = 1, #corners do
-            local c = corners[i]
-            local dx = c[1] - camera.x
-            local dy = c[2] - camera.y
-            local dz = c[3] - camera.z
-            local forward = dot(dx, dy, dz, look_x, look_y, look_z)
-            if forward < min_forward then
-                min_forward = forward
-            end
-            if forward > max_forward then
-                max_forward = forward
-            end
-            local d2 = dx * dx + dy * dy + dz * dz
-            if d2 > max_dist2 then
-                max_dist2 = d2
-            end
-        end
-        return min_forward, max_forward, max_dist2
-    end
-
-    local min_forward, max_forward, max_dist2 = compute_forward_range()
+    local min_forward, max_forward, max_dist2 = RBX._bounds_view_range(camera, bounds)
 
     local base_margin = math.max(1, tonumber(depth_clip_margin) or 96)
     local forward_span = math.max(0, max_forward - math.min(min_forward, max_forward))
@@ -18092,34 +18149,7 @@ function RBX._compute_bounds_forward_range(camera, bounds)
     if type(camera) ~= "table" or type(bounds) ~= "table" or type(camera.get_look_vector) ~= "function" then
         return nil, nil
     end
-    local look_x, look_y, look_z = camera:get_look_vector()
-    local corners = {
-        { bounds.min_x, bounds.min_y, bounds.min_z },
-        { bounds.max_x, bounds.min_y, bounds.min_z },
-        { bounds.min_x, bounds.max_y, bounds.min_z },
-        { bounds.max_x, bounds.max_y, bounds.min_z },
-        { bounds.min_x, bounds.min_y, bounds.max_z },
-        { bounds.max_x, bounds.min_y, bounds.max_z },
-        { bounds.min_x, bounds.max_y, bounds.max_z },
-        { bounds.max_x, bounds.max_y, bounds.max_z },
-    }
-    local min_forward = math.huge
-    local max_forward = -math.huge
-    for i = 1, #corners do
-        local c = corners[i]
-        local forward = dot(
-            c[1] - camera.x,
-            c[2] - camera.y,
-            c[3] - camera.z,
-            look_x, look_y, look_z
-        )
-        if forward < min_forward then
-            min_forward = forward
-        end
-        if forward > max_forward then
-            max_forward = forward
-        end
-    end
+    local min_forward, max_forward = RBX._bounds_view_range(camera, bounds)
     return min_forward, max_forward
 end
 
@@ -19120,9 +19150,10 @@ function RBX:_send_rigid_chunk_uniforms(shader,item)
     elseif not pose then state.pose,state.revision=nil,nil end
 end
 
+-- Each pass has already applied the rigid pose before testing the material
+-- key. Two consecutive draws may share the material but have different poses.
 function RBX:_send_textured_draw_uniforms(item, shader)
     shader = shader or self:_get_textured_shader_for_item(item)
-    self:_send_rigid_chunk_uniforms(shader,item)
     if rawequal(shader, self._constant_textured_shader) then
         self:_send_constant_textured_draw_uniforms(item, shader)
         return
@@ -19379,6 +19410,21 @@ function RBX:_send_textured_draw_uniforms(item, shader)
     end
 end
 
+local function transparent_draw_item_less(a, b)
+    if a._sort_depth == b._sort_depth then
+        local ap = a.render_priority or 0
+        local bp = b.render_priority or 0
+        if ap ~= bp then
+            return ap < bp
+        end
+        if a._sort_view_z ~= b._sort_view_z then
+            return a._sort_view_z < b._sort_view_z
+        end
+        return (a.sort_id or 0) > (b.sort_id or 0)
+    end
+    return a._sort_depth < b._sort_depth
+end
+
 function RBX:_sort_transparent_draw_items(items)
     items = items or self._transparent_draw_items
     if not items or #items <= 1 then
@@ -19433,20 +19479,8 @@ function RBX:_sort_transparent_draw_items(items)
         item._sort_depth = nearest_depth
     end
 
-    table.sort(items, function(a, b)
-        if a._sort_depth == b._sort_depth then
-            local ap = a.render_priority or 0
-            local bp = b.render_priority or 0
-            if ap ~= bp then
-                return ap < bp
-            end
-            if a._sort_view_z ~= b._sort_view_z then
-                return a._sort_view_z < b._sort_view_z
-            end
-            return (a.sort_id or 0) > (b.sort_id or 0)
-        end
-        return a._sort_depth < b._sort_depth
-    end)
+    self:_sort_draw_items("transparent", items,
+        transparent_draw_item_less, transparent_draw_item_less)
 
     self:_order_same_face_surface_gui_items(items)
     cache.items = items
@@ -19790,6 +19824,20 @@ end
 -- sort transparent SurfaceGui, BillboardGui and sprite draws together so depth order crosses batch types
 function RBX:_order_same_face_surface_gui_items(items)
     if not items or #items<2 then return end
+    -- only two guis on one part can swap places
+    local seen=self._surface_gui_part_scratch
+    if not seen then seen={};self._surface_gui_part_scratch=seen end
+    local repeated=false
+    for index=1,#items do
+        local item=items[index]
+        local part=item.source_kind=="SurfaceGui" and item.surface_gui_face and item.surface_gui_part_ref
+        if part then
+            if seen[part] then repeated=true end
+            seen[part]=true
+        end
+    end
+    for part in pairs(seen) do seen[part]=nil end
+    if not repeated then return end
     local groups={}
     for index,item in ipairs(items) do
         if item.source_kind=="SurfaceGui" and item.surface_gui_part_ref and item.surface_gui_face then
@@ -19970,9 +20018,79 @@ local function opaque_local_light_source_order_key(item)
     })
 end
 
+-- everything the three order keys are built from, true when one differs from last time
+local function note_opaque_light_order_input(seen, item, pack_key)
+    local dynamic = item.dynamic_chunk == true
+    local handedness = item.closed_primitive_handedness or ""
+    local cull_mode = item.cull_mode or ""
+    local mirrored = item.mirror_cull_swap == true
+    local forced = item.force_cull == true
+    local batch_key = item.batch_key or item.closed_primitive_batch_key
+        or item.shape_name or ""
+    local source_key = item._scene_chunk_key or item.key or ""
+    local gx = tonumber(item._scene_chunk_grid_x) or tonumber(item.grid_x)
+    local gy = tonumber(item._scene_chunk_grid_y) or tonumber(item.grid_y)
+    local gz = tonumber(item._scene_chunk_grid_z) or tonumber(item.grid_z)
+    if seen.item == item and seen.pack_key == pack_key
+        and seen.dynamic == dynamic and seen.handedness == handedness
+        and seen.cull_mode == cull_mode and seen.mirrored == mirrored
+        and seen.forced == forced and seen.batch_key == batch_key
+        and seen.source_key == source_key
+        and seen.gx == gx and seen.gy == gy and seen.gz == gz
+        -- the keys print -0 and 0 differently
+        and (gx ~= 0 or 1 / seen.gx == 1 / gx)
+        and (gy ~= 0 or 1 / seen.gy == 1 / gy)
+        and (gz ~= 0 or 1 / seen.gz == 1 / gz) then
+        return false
+    end
+    seen.item, seen.pack_key, seen.dynamic = item, pack_key, dynamic
+    seen.handedness, seen.cull_mode = handedness, cull_mode
+    seen.mirrored, seen.forced = mirrored, forced
+    seen.batch_key, seen.source_key = batch_key, source_key
+    seen.gx, seen.gy, seen.gz = gx, gy, gz
+    return true
+end
+
 function RBX:_sort_opaque_draw_list_by_local_light_pack(list)
     if type(list) ~= "table" or #list <= 0 then
         return list or {}, 0
+    end
+
+    -- the frame lists are reused buffers, so each one keeps its last order
+    local orders = self._opaque_local_light_orders
+    if not orders then
+        orders = setmetatable({}, { __mode = "k" })
+        self._opaque_local_light_orders = orders
+    end
+    local order = orders[list]
+    if not order then
+        order = { seen = {}, sorted = {} }
+        orders[list] = order
+    end
+    local seen, sorted, count = order.seen, order.sorted, #list
+    local span = self.local_light_cluster_supercell_span
+    local changed = order.count ~= count or order.span ~= span
+    order.count = nil
+    for index = 1, count do
+        local item = list[index]
+        -- the first lookup syncs the light configuration for the rest
+        local pack = self:_get_local_light_pack_for_item(item, index > 1)
+        local slot = seen[index]
+        if not slot then
+            slot = {}
+            seen[index] = slot
+        end
+        if note_opaque_light_order_input(
+            slot, item, RBX._local_light_pack_payload_key(pack)) then
+            changed = true
+        end
+    end
+    if not changed then
+        for index = 1, count do
+            list[index] = sorted[index]
+        end
+        order.count = count
+        return list, order.unique_pack_count
     end
 
     local unique_pack_keys = self._opaque_local_light_unique_pack_scratch
@@ -19986,10 +20104,9 @@ function RBX:_sort_opaque_draw_list_by_local_light_pack(list)
     end
 
     local unique_pack_count = 0
-    for index = 1, #list do
+    for index = 1, count do
         local item = list[index]
-        local pack = self:_get_local_light_pack_for_item(item)
-        local pack_key = RBX._local_light_pack_payload_key(pack)
+        local pack_key = seen[index].pack_key
         item._opaque_local_light_sort_pack_key = pack_key
         item._opaque_local_light_sort_state_key =
             opaque_local_light_geometry_group_key(self, item)
@@ -20022,6 +20139,14 @@ function RBX:_sort_opaque_draw_list_by_local_light_pack(list)
             < (b._opaque_local_light_sort_original_index or 0)
     end)
 
+    for index = 1, count do
+        sorted[index] = list[index]
+    end
+    for index = #seen, count + 1, -1 do
+        seen[index], sorted[index] = nil, nil
+    end
+    order.count, order.span = count, span
+    order.unique_pack_count = unique_pack_count
     return list, unique_pack_count
 end
 
@@ -20336,12 +20461,87 @@ function RBX:_compose_mega_static_draw_list(mega_items, visible_items, buffer)
     return buffer
 end
 
-function RBX:_compose_mega_textured_draw_list(mega_batches, visible_batches, buffer)
+local function region_outside(box, planes)
+    return RBX._box_outside_planes(planes, 4, box.center_x, box.center_y, box.center_z,
+        box.extent_x, box.extent_y, box.extent_z)
+end
+
+local function static_texture_outside(box, planes)
+    if not box or not box.center_x then return bounds_outside_frustum(box, planes, 4) end
+    if region_outside(box, planes) then return true end
+    if not box.regions then return false end
+    for _, region in ipairs(box.regions) do
+        if not region_outside(region, planes) then return false end
+    end
+    return true
+end
+
+-- a mega list and its boxes never change after the build, so the batches that
+-- pass stay the same until the list or the plane table is another one
+function RBX:_cull_mega_textured_batches(mega_batches, planes)
+    local culls = self._mega_color_culls
+    if not culls then
+        culls = setmetatable({}, { __mode = "k" })
+        self._mega_color_culls = culls
+    end
+    local cull = culls[mega_batches]
+    if cull and cull.planes == planes then return cull end
+    if not cull then
+        cull = {}
+        culls[mega_batches] = cull
+    end
+    cull.planes = false
+    local count = 0
+    for index = 1, #mega_batches do
+        local batch = mega_batches[index]
+        if batch.rigid_pose or batch.dynamic_chunk or not planes
+            or not static_texture_outside(batch.color_bounds, planes) then
+            count = count + 1
+            cull[count] = batch
+        end
+    end
+    for index = #cull, count + 1, -1 do cull[index] = nil end
+    cull.planes = planes
+    return cull
+end
+
+-- Filter after sorting and GUI updates. Never modify the source lists used
+-- for shadows, retained visibility or next frame's order. Geometry with a
+-- shader pose or a later vertex write is no longer in upload coordinates.
+function RBX:_clip_dynamic_textures(list, planes, field)
+    local out = self[field]
+    local count = 0
+    for i = 1, #list do
+        local item = list[i]
+        local box = item.upload_bounds
+        if box and item.dynamic_chunk and not item.rigid_pose
+            and not item.runtime_sampler_wrap_mode
+            and item.mesh == box.mesh
+            and shadow_array_vertices.version(item.mesh) == box.version
+            and static_texture_outside(box, planes) then
+            if not out then
+                out = {}
+                self[field] = out
+                for j = 1, i - 1 do out[j] = list[j] end
+            end
+        else
+            count = count + 1
+            if out then out[count] = item end
+        end
+    end
+    if not out then return list end
+    for i = #out, count + 1, -1 do out[i] = nil end
+    return out
+end
+
+function RBX:_compose_mega_textured_draw_list(mega_batches, visible_batches, buffer, planes)
     buffer = buffer or {}
     clear_draw_list(buffer)
+    if not RBX._frustum_planes_are_valid(planes) then planes = nil end
 
-    for index = 1, #(mega_batches or {}) do
-        buffer[#buffer + 1] = mega_batches[index]
+    local passing = RBX._cull_mega_textured_batches(self, mega_batches or {}, planes)
+    for index = 1, #passing do
+        buffer[index] = passing[index]
     end
 
     for index = 1, #(visible_batches or {}) do
@@ -20388,11 +20588,6 @@ function RBX:_get_active_opaque_depth_prepass_mode()
     return "full"
 end
 
-function RBX:_is_debug_overlay_enabled()
-    return type(G) == "table" and type(G.debug) == "table" and G.debug.on == true
-        and not (G.pipeline and G.pipeline.hide_overlays)
-end
-
 function RBX:_record_draw_time(draw_start)
     if type(draw_start) ~= "number" then
         return
@@ -20420,190 +20615,6 @@ function RBX:_record_draw_time(draw_start)
     local smoothing = self._draw_time_smoothing or 0.06
     self._avg_draw_ms = average + (elapsed_ms - average) * smoothing
     self._draw_time_sample_count = sample_count + 1
-end
-
-function RBX:_build_debug_overlay_lines()
-    -- expensive (~200-key get_stats + draw-list scan) so ~5hz, safe to skip, draw pass already runs its side effect
-    local now = (love.timer and love.timer.getTime()) or 0
-    local cached = self._debug_overlay_lines_cache
-    if cached and (now - (self._debug_overlay_lines_at or -1)) < 0.2 then
-        return cached
-    end
-    local stats = self:get_stats()
-    local map_name = "runtime scene"
-    if type(stats.map_path) == "string" and stats.map_path ~= "" then
-        map_name = normalize_asset_path(stats.map_path):match("([^/]+)$") or stats.map_path
-    end
-
-    local frustum_culled_opaque = math.max(0,
-        (stats.opaque_part_count or 0) - (stats.frustum_visible_opaque_part_count or 0))
-
-    local lines = {
-        "RBX renderer",
-        string.format("map: %s", map_name),
-        string.format("render: avg %.2f ms", stats.render_time_avg_ms or 0),
-        string.format(
-            "parts: %d total | opaque %d visible %d | transparent %d visible %d",
-            stats.part_count or 0,
-            stats.opaque_part_count or 0,
-            stats.visible_opaque_part_count or 0,
-            stats.transparent_part_count or 0,
-            stats.visible_transparent_part_count or 0
-        ),
-        string.format(
-            "culling: chunks %d | frustum %d | occluders %d | occluded %d | drawn %d",
-            stats.chunk_count or 0,
-            stats.frustum_visible_chunk_count or 0,
-            stats.occluder_chunk_count or 0,
-            stats.occluded_chunk_count or 0,
-            stats.visible_chunk_count or 0
-        ),
-        string.format(
-            "opaque culled: frustum %d | occlusion %d",
-            frustum_culled_opaque,
-            stats.occlusion_culled_opaque_part_count or 0
-        ),
-        string.format(
-            "draws: textured %d | static %d | transparent items %d visible %d",
-            stats.textured_batch_count or 0,
-            stats.opaque_static_batch_count or 0,
-            stats.transparent_draw_count or 0,
-            stats.visible_transparent_draw_count or 0
-        ),
-        string.format(
-            "instancing: %s | cell %d | near %.2f | far %.2f",
-            stats.instancing and "on" or "off",
-            stats.visibility_cell_size or 0,
-            stats.active_near_clip or 0,
-            stats.active_far_clip or 0
-        ),
-        string.format(
-            "flags: frustum %s | occlusion %s | mesh parts %d | material parts %d",
-            stats.frustum_culling and "on" or "off",
-            stats.occlusion_culling and "on" or "off",
-            stats.mesh_part_count or 0,
-            stats.material_part_count or 0
-        ),
-    }
-    self._debug_overlay_lines_cache = lines
-    self._debug_overlay_lines_at = now
-    return lines
-end
-
-function RBX:_project_world_to_screen(x, y, z, target_width, target_height)
-    if not (self._view_matrix and self._projection_matrix) then
-        return nil
-    end
-    local vx, vy, vz, vw = transform_point4(self._view_matrix, x or 0, y or 0, z or 0, 1)
-    local cx, cy, cz, cw = transform_point4(self._projection_matrix, vx, vy, vz, vw)
-    if cw == nil or cw <= 0.0001 then
-        return nil
-    end
-    local ndc_x = cx / cw
-    local ndc_y = cy / cw
-    local sx = (ndc_x * 0.5 + 0.5) * target_width
-    local sy = (1 - (ndc_y * 0.5 + 0.5)) * target_height
-    return sx, sy, vz
-end
-
--- opt-in collider audit: aabb wire per broadphase proxy. read-only, never mutates physics
-function RBX:_draw_collider_wireboxes(world, target_width, target_height, opts)
-    if not (world and world.audit_proxies) then return end
-    if not (self._view_matrix and self._projection_matrix) then return end
-    opts = opts or {}
-    local highlight_id = opts.highlight_id
-    local ok, entries = pcall(function() return world:audit_proxies() end)
-    if not ok or type(entries) ~= "table" then return end
-
-    love.graphics.push("all")
-    love.graphics.origin()
-    love.graphics.setShader()
-    love.graphics.setDepthMode("always", false)
-    love.graphics.setMeshCullMode("none")
-    love.graphics.setBlendMode("alpha", "alphamultiply")
-    love.graphics.setLineWidth(1.5)
-    if opts.font then love.graphics.setFont(opts.font) end
-
-    local function project(x, y, z)
-        return self:_project_world_to_screen(x, y, z, target_width, target_height)
-    end
-    local function seg(ax, ay, az, bx, by, bz)
-        local sx0, sy0 = project(ax, ay, az)
-        local sx1, sy1 = project(bx, by, bz)
-        if sx0 and sx1 then love.graphics.line(sx0, sy0, sx1, sy1) end
-    end
-
-    for _, e in ipairs(entries) do
-        local a = e.aabb
-        if a then
-            local lx, ly, lz, rx, ry, rz = a[1], a[2], a[3], a[4], a[5], a[6]
-            if e.id == highlight_id then
-                love.graphics.setColor(1, 0.92, 0.2, 1)          -- yellow: the blocker
-            elseif e.source == "stale-orphan" then
-                love.graphics.setColor(1, 0.2, 0.2, 1)           -- red: phantom/orphan
-            elseif e.source == "runtime-created" then
-                love.graphics.setColor(0.3, 0.85, 1, 1)          -- cyan: runtime/debug
-            else
-                love.graphics.setColor(0.3, 1, 0.4, 0.85)        -- green: real map
-            end
-            -- bottom rectangle
-            seg(lx, ly, lz, rx, ly, lz); seg(rx, ly, lz, rx, ly, rz)
-            seg(rx, ly, rz, lx, ly, rz); seg(lx, ly, rz, lx, ly, lz)
-            -- top rectangle
-            seg(lx, ry, lz, rx, ry, lz); seg(rx, ry, lz, rx, ry, rz)
-            seg(rx, ry, rz, lx, ry, rz); seg(lx, ry, rz, lx, ry, lz)
-            -- vertical edges
-            seg(lx, ly, lz, lx, ry, lz); seg(rx, ly, lz, rx, ry, lz)
-            seg(rx, ly, rz, rx, ry, rz); seg(lx, ly, rz, lx, ry, rz)
-
-            if opts.font then
-                local rec = e.record
-                local trans = rec and tonumber(rec.Transparency) or 0
-                local invisible = (trans or 0) >= 1
-                if invisible or e.id == highlight_id then
-                    local cxp, cyp = project((lx + rx) * 0.5, ry, (lz + rz) * 0.5)
-                    if cxp then
-                        local label = (e.id == highlight_id and "BLOCKER " or "")
-                            .. (rec and tostring(rec.Name) or ("#" .. tostring(e.id)))
-                        if invisible then label = label .. " [INVISIBLE]" end
-                        love.graphics.print(label, cxp + 3, cyp - 8)
-                    end
-                end
-            end
-        end
-    end
-
-    love.graphics.pop()
-end
-
--- physics debug viz (G.debug.on): hitboxes green=active red=sleeping gray=static. read-only
-function RBX:_physics_debug_enabled()
-    local g = rawget(_G, "G")
-    if g and g.pipeline and g.pipeline.hide_overlays then return false end
-    if self._physics_debug_override ~= nil then
-        return self._physics_debug_override == true
-    end
-    return (g and g.debug and g.debug.on) == true
-end
-
-local _debug_draw_module = nil
-local function _get_debug_draw()
-    if _debug_draw_module == nil then
-        _debug_draw_module = runtime_require("debug_draw.lua") or false
-    end
-    return _debug_draw_module or nil
-end
-
--- World geometry is drawn while the existing scene depth attachment is live,
--- before HDR resolve / screen GUI. the screen legend remains display-space
-function RBX:_draw_world_debug()
-    if not self:_physics_debug_enabled() then return end
-    _get_debug_draw().world(self)
-    self._debug_raycasts, self._debug_regions = nil, nil
-end
-
-function RBX:_draw_physics_debug(world)
-    self:_draw_world_debug()
 end
 
 local function _draw_debug_circle_arc(samples_x, samples_y, cx, cy, radius)
@@ -20852,48 +20863,6 @@ function RBX:_draw_lighting_debug_visualizations(target_width, target_height)
     love.graphics.pop()
 end
 
-function RBX:_draw_debug_overlay(target_width, target_height)
-    self:_draw_lighting_debug_visualizations(target_width, target_height)
-    if not self:_is_debug_overlay_enabled() then
-        return
-    end
-
-    local lines = _get_debug_draw().legend(self)
-    if #lines == 0 then
-        return
-    end
-
-    local font = RBX._get_debug_font(self.debug_font_size)
-    local pad_x = 8
-    local pad_y = 6
-    local line_gap = 2
-    local text_width = 0
-    local line_height = font and font:getHeight() or 12
-    for i = 1, #lines do
-        text_width = math.max(text_width, font:getWidth(lines[i]))
-    end
-
-    local panel_width = math.max(1, math.min(target_width - pad_x * 2, text_width + pad_x * 2))
-    local panel_height = (#lines * line_height) + math.max(0, #lines - 1) * line_gap + pad_y * 2
-
-    love.graphics.push("all")
-    love.graphics.origin()
-    love.graphics.setShader()
-    love.graphics.setMeshCullMode("none")
-    love.graphics.setDepthMode("always", false)
-    love.graphics.setFont(font)
-    love.graphics.setColor(0, 0, 0, 0.72)
-    love.graphics.rectangle("fill", 6, 6, panel_width, panel_height, 3, 3)
-    love.graphics.setColor(0.92, 0.97, 1.0, 1)
-
-    local text_y = 6 + pad_y
-    for i = 1, #lines do
-        love.graphics.printf(lines[i], 6 + pad_x, text_y, math.max(1, panel_width - pad_x * 2), "left")
-        text_y = text_y + line_height + line_gap
-    end
-    love.graphics.pop()
-end
-
 -- shared stubs, allocating these closures per frame was pure garbage
 local scene_pass_hotspot_start_noop = function() return nil end
 local scene_pass_hotspot_add_noop = function() end
@@ -20995,17 +20964,25 @@ function RBX:_prepare_scene_frame_packet(hotspot_start, hotspot_add, hotspots)
         and self.dynamic_mega_dynamic_cubes == true
         and self._mega_dynamic_cube_draw_mesh ~= nil
         and (self._mega_dynamic_instance_count or 0) > 0
-    if not dynamic_mega_active then
+    local planes
+    if not dynamic_mega_active or self._mega_textured_batches then
         -- static visibility may reuse a camera-tolerant result. always derive
         -- this cheap color decision from the current view, after clip refinement
         -- Lateral planes only: preserve the existing near/far and shadow domains
-        local planes
         if self.enable_frustum_culling ~= false
             and RBX._matrix_is_finite(self._projection_matrix)
             and RBX._matrix_is_finite(self._view_matrix) then
             planes = extract_frustum_planes(multiply_matrices(
                 self._projection_matrix, self._view_matrix))
+            -- equal planes keep their table, the texture cull goes by it
+            if RBX._frustum_planes_equal(planes, self._mega_color_planes) then
+                planes = self._mega_color_planes
+            else
+                self._mega_color_planes = planes
+            end
         end
+    end
+    if not dynamic_mega_active then
         local tested, rejected, pending = 0, 0, 0
         for i = 1, #opaque_chunks do
             local chunk = opaque_chunks[i]
@@ -21076,12 +21053,17 @@ function RBX:_prepare_scene_frame_packet(hotspot_start, hotspot_add, hotspots)
             opaque_static_items = self._mega_visible_static_draw_items_buffer
         end
     end
+    -- The normal visibility cache tolerates small camera changes. The lateral
+    -- plane test must follow the exact view, even when that cache is reused.
+    local color_revision = textured_mega_active and planes and self._common_uniform_revision
+    local texture_dirty = composition_dirty or self._mega_color_revision ~= color_revision
+    self._mega_color_revision = color_revision
     if textured_mega_active and self._mega_textured_batches then
-        if composition_dirty or not self._mega_visible_textured_batches_buffer then
+        if texture_dirty or not self._mega_visible_textured_batches_buffer then
             opaque_textured_batches = self:_compose_mega_textured_draw_list(
                 self._mega_textured_batches,
                 opaque_textured_batches,
-                self._mega_visible_textured_batches_buffer
+                self._mega_visible_textured_batches_buffer, planes
             )
             self._mega_visible_textured_batches_buffer = opaque_textured_batches
         else
@@ -21089,11 +21071,11 @@ function RBX:_prepare_scene_frame_packet(hotspot_start, hotspot_add, hotspots)
         end
     end
     if textured_mega_active and self._mega_overlay_textured_batches then
-        if composition_dirty or not self._mega_visible_overlay_textured_batches_buffer then
+        if texture_dirty or not self._mega_visible_overlay_textured_batches_buffer then
             opaque_overlay_textured_batches = self:_compose_mega_textured_draw_list(
                 self._mega_overlay_textured_batches,
                 opaque_overlay_textured_batches,
-                self._mega_visible_overlay_textured_batches_buffer
+                self._mega_visible_overlay_textured_batches_buffer, planes
             )
             self._mega_visible_overlay_textured_batches_buffer = opaque_overlay_textured_batches
         else
@@ -21292,7 +21274,7 @@ function RBX:_prepare_scene_frame_packet(hotspot_start, hotspot_add, hotspots)
     self._transparent_regular_items_buffer = transparent_regular_items
     -- opaque splits ride the same dirtiness as the compose above, the transparent split
     -- below must run every frame (it doubles as the reset for the billboard appends)
-    if composition_dirty or (self._opaque_split_valid ~= true)
+    if texture_dirty or (self._opaque_split_valid ~= true)
         or self.disable_textured_pass then
         opaque_textured_batches, opaque_surface_geometry_batches = split_draw_list_by_source_kind(
             opaque_textured_batches,
@@ -21355,6 +21337,15 @@ function RBX:_prepare_scene_frame_packet(hotspot_start, hotspot_add, hotspots)
         or #surface_gui_overlay_batches > 0
     local has_transparent = #transparent_items > 0 or #transparent_surface_gui_items > 0
     local active_opaque_depth_prepass_mode = has_opaque and self:_get_active_opaque_depth_prepass_mode() or "off"
+
+    if planes and RBX._frustum_planes_are_valid(planes) then
+        opaque_textured_batches = self:_clip_dynamic_textures(
+            opaque_textured_batches, planes, "_clipped_textures")
+        opaque_overlay_textured_batches = self:_clip_dynamic_textures(
+            opaque_overlay_textured_batches, planes, "_clipped_overlays")
+    else
+        self._clipped_textures, self._clipped_overlays = nil, nil
+    end
 
     local packet = self._scene_frame_packet
     if not packet then
@@ -21696,7 +21687,7 @@ function RBX:_draw_scene_pass()
 
     local draw_call_count = 0
     local opaque_depth_prepass_draw_call_count = 0
-    local collect_detailed_draw_stats = self.collect_detailed_draw_stats == true or self:_is_debug_overlay_enabled()
+    local collect_detailed_draw_stats = self.collect_detailed_draw_stats == true
     local textured_variant_draw_counts = collect_detailed_draw_stats and {} or nil
     local texture_array_batch_count = 0
     local legacy_textured_batch_count = 0
@@ -22572,6 +22563,7 @@ function RBX:_draw_scene_pass()
                 group_uniform_send_count
             self:_note_uniform_send(group_uniform_send_count)
         end
+        RBX._submit_gpu()
 
         if #opaque_textured_batches > 0 then
             local active_cull_mode = nil
@@ -22651,6 +22643,7 @@ function RBX:_draw_scene_pass()
             allow_prepass_lequal = true,
             initial_depth_compare = use_opaque_depth_prepass and "lequal" or "less",
         })
+        RBX._submit_gpu()
         pass_timings.opaque_ms = math.max(0, (love.timer.getTime() - opaque_pass_start) * 1000)
     end
 
@@ -23098,7 +23091,6 @@ function RBX:_draw_scene_pass()
         opaque_depth_prepass_mode = active_opaque_depth_prepass_mode,
     }
     self._last_draw_submission_ms = (love.timer.getTime() - submission_start) * 1000
-    self:_draw_world_debug()
 end
 
 function RBX:draw()
@@ -23132,7 +23124,7 @@ function RBX:draw()
     if self._draw_screen_guis then
         self:_draw_screen_guis(projection_width, projection_height)
     end
-    self:_draw_debug_overlay(projection_width, projection_height)
+    self:_draw_lighting_debug_visualizations(projection_width, projection_height)
     self:_record_draw_time(draw_start)
 end
 

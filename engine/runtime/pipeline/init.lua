@@ -7,7 +7,7 @@ local noop = function() end
 local phases = { prepare = 0, background = 10, content = 20, letterbox = 30,
     overlay = 40, interface = 50, composite = 60, capture = 70 }
 local core_phases = { ratioclear = 0, postfx_start = 0, INIT = 10,
-    letterbox = 30, debug = 40, perfstats = 64, fpsdraw = 65,
+    letterbox = 30, perfstats = 64, fpsdraw = 65,
     keyboard_flyout = 50, ratiofin = 70, postfx_end = 70 }
 local settings = { fpsdraw = 'fps', perfstats = 'perfstats' }
 
@@ -66,7 +66,7 @@ end
 
 function Pipeline:_effective(sector, item)
     local setting = sector == 'draw' and settings[item.name]
-    local overlay = setting or item.overlay or item.name == 'debug'
+    local overlay = setting or item.overlay
     if overlay and self.hide_overlays then return false end
     -- Setting-bound stages reflect today's value, even if registered after
     -- settings load. enable/disable cannot replace the user's preference
@@ -81,7 +81,7 @@ function Pipeline:register(sector, nickname, func, priority)
     self._seq = self._seq + 1
     local item = { name = nickname, backup_func = func, priority = opts.priority or 1,
         _seq = self._seq, _enabled = true, after = opts.after, phase = opts.phase, overlay = opts.overlay }
-    if (sector == 'draw' and settings[nickname]) or nickname == 'debug' or opts.overlay then
+    if (sector == 'draw' and settings[nickname]) or opts.overlay then
         item._dispatch = function(...)
             if self:_effective(sector, item) then return func(...) end
         end

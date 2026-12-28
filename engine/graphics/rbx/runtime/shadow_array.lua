@@ -2,6 +2,10 @@
 -- sources with incompatible formats keep their own draw commands
 local ShadowArray={}
 ShadowArray.vertex_versions=setmetatable({},{__mode='k'})
+function ShadowArray.version(mesh)
+    if ShadowArray.vertex_versions[mesh]==nil then ShadowArray.vertex_versions[mesh]=0 end
+    return ShadowArray.vertex_versions[mesh]
+end
 function ShadowArray.invalidate(mesh)
     local version=ShadowArray.vertex_versions[mesh]
     if version~=nil then ShadowArray.vertex_versions[mesh]=version+1 end
@@ -93,9 +97,8 @@ local function source(core,command,index)
         wrap_u,wrap_v,tostring(mipmaps)},':')
     local key=table.concat({texture_key,tostring(command.alpha_threshold),
         tostring(command.ignore_texture_alpha),tostring(command.flip_u),tostring(command.flip_v)},':')
-    if ShadowArray.vertex_versions[mesh]==nil then ShadowArray.vertex_versions[mesh]=0 end
     return {command=command,index=index,texture=texture,meta=meta,map=map,ranges=ranges,offsets=offsets,
-        vertex_version=ShadowArray.vertex_versions[mesh],
+        vertex_version=ShadowArray.version(mesh),
         active=active,key=key,texture_key=texture_key,width=width,height=height,min=min,mag=mag,anisotropy=anisotropy,
         mip=mip,sharpness=sharpness,wrap_u=wrap_u,wrap_v=wrap_v,mipmaps=mipmaps}
 end

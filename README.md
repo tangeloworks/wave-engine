@@ -1,5 +1,10 @@
 # wave-engine
 
+[Documentation and API index](docs/index.html) · [Nintendo Switch build guide](docs/lovepotion.md)
+
+Open `docs/index.html` locally for searchable documentation and examples.
+The static site can also be served from the repository's `docs/` folder.
+
 wave-engine is a Lua/LÖVE2D framework developed through games, applications
 and experiments. It brings together the parts those projects kept needing:
 UI, text, input, audio, saved settings and a predictable update/draw pipeline.
@@ -13,8 +18,9 @@ still part of the public interface.
 
 ## Showcase gallery
 
-These are captures of the bundled 2D example at 1280 × 720. The repository
-also includes a 3D example, a sandbox built on the Robot 64 Engine place.
+These screenshots stay in `media/`. The playable projects and their assets
+live in the separate `wave-showcases` repository. Updating a game's engine
+submodule does not install either showcase.
 
 | 2D showcase | UI editor |
 | --- | --- |
@@ -47,39 +53,38 @@ repository as a ZIP and extract it, or clone the URL from GitHub's **Code**
 button:
 
 ```sh
-git clone https://github.com/tangeloworks/wave-engine.git
+git clone --depth 1 https://github.com/tangeloworks/wave-engine.git
 cd wave-engine
 ```
 
-Run `love .` from the repository root. [conf.lua](conf.lua) selects the
-project to start; the repository ships with `showcase2d` selected.
-
-No Lua package installation, Roblox account or extra download is needed. On Windows, if LÖVE is not on your PATH, use PowerShell:
+Run `love .` in the engine root. An empty checkout opens a setup screen.
+[Create a project](#creating-a-project) and the launcher will find it under
+`projects/`. Use `selected_project` in [conf.lua](conf.lua) to select between
+multiple projects. On Windows you can run LÖVE directly from PowerShell.
 
 ```powershell
 & 'C:\Program Files\LOVE\love.exe' .
 ```
 
-The shooter starts by default. Use WASD to move, the arrow keys or left
-mouse button to aim and fire, E to dash and Escape to pause. Gamepads
-use the left and right sticks, RB to dash and Start to pause. F6 opens input
-rebinding.
+## Running the optional examples
 
-For the typography examples or editor, change the
-`demo` literal in [projects/showcase2d/config.lua](projects/showcase2d/config.lua)
-to `"fonts"`, `"markup"` or `"editor"`, then restart. Set it back to `"game"`
-for the shooter.
+If you have a `wave-showcases` checkout, place it beside `wave-engine`. From
+`wave-showcases`, initialize its engine dependency and run the 2D project.
 
-For the Robot 64 sandbox, change the first setting in [conf.lua](conf.lua):
-
-```lua
-local selected_project = "showcase3d"
+```sh
+git submodule update --init --depth 1 -- vendor/wave-engine
+love .
 ```
 
-Move with WASD or the left stick, jump with Space or A, rotate the camera
-with the right stick or by holding the right mouse button, and zoom with the
-wheel. R respawns; Escape pauses. The scene and its credits are in
-[projects/showcase3d/robot64](projects/showcase3d/robot64/NOTICE.md).
+Use WASD to move, the arrow keys or left mouse button to aim and fire, E to
+dash and Escape to pause. F6 opens input rebinding. Set `demo` in
+`projects/showcase2d/config.lua` in that checkout to `"fonts"`, `"markup"` or
+`"editor"` for the UI examples.
+
+Start the 3D sandbox with `WAVE_PROJECT=showcase3d love .` or in PowerShell
+with `$env:WAVE_PROJECT = "showcase3d"` followed by `lovec .`. Move with
+WASD, jump with Space, hold the right mouse button to rotate, and scroll to
+zoom. See `projects/showcase3d/robot64/NOTICE.md` there for credits.
 
 Windows with LÖVE 11.5 is tested. Linux, macOS, mobile builds and other LÖVE
 versions are not verified for this release. Touch support exists, but this
@@ -95,7 +100,8 @@ return {
     id = "mygame",
     title = "My game",
     identity = "my-game",
-    window = { width = 1280, height = 720, resizable = true },
+    minimum_size = "480x320",
+    settings = { resolution = "1280x720", vsync = true },
     background_color = { 0.06, 0.08, 0.12, 1 },
     assets = {
         image_roots = { "projects/mygame/assets/images" },
@@ -104,6 +110,12 @@ return {
     },
 }
 ```
+
+Use `settings` for initial resolution and VSync. Saved preferences take
+precedence at runtime. The launcher supplies resizable HiDPI windows by
+default. Older `window` tables still work and can set advanced flags such as
+MSAA or a separate design size. A legacy table keeps its original HiDPI
+default, so specify `highdpi = true` in it to enable HiDPI.
 
 Then create `projects/mygame/main.lua`:
 
@@ -177,6 +189,23 @@ lookup and useful missing-file errors, use `require("engine/assets").new({
 project_root = "projects/mygame/assets" })` and its `resolve`, `image`, `font`
 or `source` methods. Absolute filesystem paths are not asset paths.
 
+### Shared icons
+
+To use Doodle or dooicons in LÖVE, build the static icons once before running
+or packaging the game. The converter is a desktop build dependency.
+
+```sh
+python -m pip install resvg-py==0.5.0
+python tools/build_icons.py
+```
+
+Use `Image({ source = "icons/doodle/home.png" })` or
+`Image({ source = "icons/dooicons-stroke/heart.png" })`. Each PNG is
+96×96 with a transparent background and white strokes for tinting.
+The original SVGs, including the animated Doodle variants for SVG viewers,
+live in `engine/assets/icons/`. Generated PNGs stay out of Git and are
+included in the next `.love` build.
+
 Engine preferences live in the project's LÖVE save directory. Set defaults
 with `settings` in the descriptor, read them through
 `CFG:getSetting("musicvol").value`, and change them with
@@ -233,14 +262,19 @@ editable example without running the shooter underneath it.
 - Create an Element, Text or Image with the toolbar. New nodes become
   children of the selection; press Escape to clear selection first if you
   want a root node.
-- Select items in the preview or Explorer. Drag to move, use the handles to resize,
-  or edit scale, offset, size and anchor values in Properties.
-- Use the context menu or Explorer drag to reparent nodes. Edit text,
+- Select items in the preview or Layers. Ctrl+click to select several.
+  Drag to move a selection, use the handles to resize or edit the values
+  in Design. Hold Q to change offsets rather than scale.
+- When moving layers, pink guides snap the edges and centers of the
+  selection to its parent or visible siblings. Hold Ctrl during a drag to
+  move freely. Grid snapping applies away from guides.
+- Use the context menu or drag in Layers to reparent nodes. Edit text,
   alignment and colors, or choose an image source. Project-relative image
   paths are portable; external image previews do not copy files into a project.
 - Cycle the preview resolution, including the phone preset. Use the wheel
   to pan, Ctrl+wheel to zoom, and middle-drag or H+drag to pan freely.
-  The side panels collapse; the toolbar wraps in narrow windows.
+  Click Fit or press Ctrl+0 to reset zoom and pan. Click either panel
+  heading to collapse it. Press F1 or click ? for keyboard shortcuts.
 - Ctrl+Z/Y undo and redo. Ctrl+C/X/V copy, cut and paste the selection;
   Ctrl+D duplicates it. Delete removes it. Double-click text to edit it.
 
@@ -296,12 +330,29 @@ text and complex scripts need testing with your actual strings; this is not a
 complete Unicode shaping or bidirectional-layout implementation. Optional
 HarfBuzz bindings are detected, but are not bundled or verified here.
 
-CJK is optional. Add an appropriately licensed font to a project font root,
-or install the [Noto CJK font](https://github.com/notofonts/noto-cjk/blob/main/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf) as
-`NotoSansJP-Regular.otf`. The engine checks whether fallback files exist and
-starts without them. For custom fallback chains, use LÖVE's `Font:setFallbacks`
+Wave loads its bundled Noto Sans CJK JP face when a glyph needs it. A project
+font named `NotoSansJP-Regular.otf` takes precedence. Shared Han characters
+use Japanese forms by default. For custom fallback chains, use LÖVE's `Font:setFallbacks`
 on your own Font object. [font_manager.lua](engine/graphics/font_manager.lua)
 contains the lower-level cache and loading APIs.
+
+### Localization
+
+Use [engine/localization.lua](engine/localization.lua) to extend the seven
+starter messages in each of 16 locales. Set the 2D showcase to `"fonts"`
+for a live gallery. Inside `project.start`, bind an existing Text label.
+
+```lua
+local strings = require("engine/localization").new {
+    locale = "en",
+    messages = { en = { score = "Score {n}" }, ja = { score = "得点 {n}" } },
+}
+strings:bind(label, "score", { n = 3 })
+strings:setLocale("ja")
+```
+
+See [the catalog guide](docs/index.html#localization) for supported locale
+tags, markup, Arabic layout and fallback behavior.
 
 ### Markup syntax
 
@@ -473,13 +524,31 @@ cooldowns to triggers. Public types/options are documented in
 [public_types.lua](engine/graphics/rbx/public_types.lua) and
 [public_options.lua](engine/graphics/rbx/public_options.lua).
 
+## Love2D Studio on iOS
+
+If the Git checkout is missing `vendor/wave-engine/bootstrap.lua`, build a
+self-contained game on the desktop. From the engine repository, use Python
+3.9 or newer and Git. Pass a standalone project directory. The optional
+showcase names read from the adjacent `../wave-showcases` checkout.
+
+```sh
+python tools/package_love.py ../wave-projects/robot
+```
+
+Transfer the desired file from `../dist/` to Files on iOS and import the
+`.love` file into Love2D Studio. Each archive contains one project, its
+shared helpers and this checkout's engine. The standalone project's submodule
+can be empty. The packager reads the working copies of Git-tracked files,
+so add any required new assets to Git before building. Rebuild to pick up edits.
+
 ## Standalone projects
 
 Keep a game in its own repository and pin the engine as a Git submodule:
 
 ```sh
-git submodule add https://github.com/tangeloworks/wave-engine.git vendor/wave-engine
-git submodule update --init --recursive
+git submodule add --depth 1 https://github.com/tangeloworks/wave-engine.git vendor/wave-engine
+git config -f .gitmodules submodule.vendor/wave-engine.shallow true
+git add .gitmodules vendor/wave-engine
 ```
 
 Your application owns its root `conf.lua`:
@@ -520,59 +589,34 @@ repository's `conf.lua` does, and start it from `main.lua` with
 loader; a project thread that requires engine modules should first run
 `love.filesystem.load("vendor/wave-engine/engine/mount.lua")()("vendor/wave-engine/")`.
 
-Clone applications with `--recurse-submodules`. Dependabot's `gitsubmodule`
+A game records one engine commit at `vendor/wave-engine`. The engine has
+no dependency on the showcases. Clone applications with
+`--recurse-submodules --shallow-submodules`, or initialize just this dependency
+with `git submodule update --init --depth 1 -- vendor/wave-engine`.
+Older pins still contain the old example files. A shallow checkout avoids
+downloading their history when starting from a new pin. Updating a full
+clone leaves earlier objects in its Git database.
+
+Dependabot's `gitsubmodule`
 ecosystem can open a pull request whenever the engine changes. To update by
 hand, check out the new commit and commit the dependency pointer:
 
 ```sh
-git -C vendor/wave-engine fetch origin
-git -C vendor/wave-engine checkout <tag-or-commit>
+git -C vendor/wave-engine fetch --depth 1 origin <tag-or-commit>
+git -C vendor/wave-engine checkout --detach FETCH_HEAD
 git add vendor/wave-engine
 git commit -m "Update wave-engine"
 ```
 
-## Tests
-
-The engine regression suites cover the RBX scene model, materials, physics
-contacts, queries and renderer bookkeeping. Run them from the repository root:
-
-```sh
-RBX_TEST=1 love .          # headless, skips suites that need a window
-RBX_TEST=graphics love .   # includes the rendering suites
-```
-
-In PowerShell, set `$env:RBX_TEST = '1'` and run `lovec.exe .` to see the
-output. `RBX_TEST_ONLY=<text>` limits the run to suites whose file name
-contains the text. The process exits with a non-zero status on failure.
-
-`WAVE_SMOKE_FRAMES=<n>` starts the selected project normally, runs `n`
-frames and exits; an error exits with status 1 instead of opening the error
-screen. Standalone projects can enable the same check by calling
-`require("engine/runtime/smoke").from_environment()` after starting the
-engine. GitHub Actions runs the headless suites and a showcase smoke test on
-every push and pull request.
-
 ## Packaging
 
-Package from a clean checkout or source ZIP so private and ignored local
-files cannot slip into the archive. Select `showcase2d` in `conf.lua` for the
-public 2D example. From that clean folder, Python's standard ZIP command can
-create a `.love` file without a build script:
+To build an application from a separate Git checkout, use
+`python tools/package_love.py ../wave-projects/mygame`. This includes its
+launcher, project files and the current engine runtime. The engine's
+screenshot gallery, tests, documentation and other games stay out of the
+game archive. Review new assets and their licenses before packaging.
 
-```sh
-python -m zipfile -c ../showcase.love main.lua conf.lua bootstrap.lua LICENSE engine projects
-love ../showcase.love
-```
-
-The command does not apply `.gitignore`, so run it from a clean checkout
-rather than a development folder with local music, private projects or other
-ignored files. Add optional font packs only when your application needs them,
-and review new assets and their licenses before packaging.
-
-For a standalone application, zip your application root and its checked-out
-engine dependency, with forward-slash archive paths and no enclosing folder.
-Use a clean dependency checkout so private or ignored local files cannot slip
-into the archive. Keep the engine's license and bundled dependency licenses alongside
+Keep the engine's license and bundled dependency licenses alongside
 its source. LÖVE's executable and libraries are not included in `.love` files;
 fused executables must also include LÖVE's own `license.txt`.
 

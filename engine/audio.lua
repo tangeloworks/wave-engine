@@ -66,15 +66,21 @@ function AudioTrack:_channel_volume()
     return channel and channel.real_volume or 1
 end
 
+-- LÖVE Potion sources play samples and support gain, but lack OpenAL's
+-- pitch and spatial controls. Keep the same distance-based gain as stereo.
+local function supports_position(source)
+    return source.setPosition and source:getChannelCount() == 1
+end
+
 function AudioTrack:_capture_state()
     if not self.source then return end
 
     self.playback_state.is_playing = self.source:isPlaying()
     self.playback_state.volume = self.source:getVolume()
-    self.playback_state.pitch = self.source:getPitch()
+    self.playback_state.pitch = self.source.getPitch and self.source:getPitch() or 1
     self.playback_state.looping = self.source:isLooping()
 
-    if self.source:getChannelCount() == 1 then
+    if supports_position(self.source) then
         self.playback_state.relative = self.source:isRelative()
         self.playback_state.air_absorption = self.source:getAirAbsorption()
         self.playback_state.rolloff = self.source:getRolloff()
@@ -98,10 +104,10 @@ function AudioTrack:_restore_state(new_source)
     if not new_source then return end
 
     new_source:setVolume(self.playback_state.volume)
-    new_source:setPitch(self.playback_state.pitch)
+    if new_source.setPitch then new_source:setPitch(self.playback_state.pitch) end
     new_source:setLooping(self.playback_state.looping)
 
-    if new_source:getChannelCount() == 1 then
+    if supports_position(new_source) then
         new_source:setRelative(self.playback_state.relative)
         new_source:setAirAbsorption(self.playback_state.air_absorption)
         new_source:setRolloff(self.playback_state.rolloff)
@@ -188,7 +194,7 @@ function AudioTrack:_apply_settings(src, settings)
         self.playback_state.looping = settings.loop
     end
 
-    if settings.pitch then
+    if settings.pitch and src.setPitch then
         src:setPitch(settings.pitch)
         self.playback_state.pitch = settings.pitch
     end
@@ -200,20 +206,20 @@ function AudioTrack:_apply_settings(src, settings)
     end
     src:setVolume(base_volume * self:_channel_volume())
 
-    local is_mono = src:getChannelCount() == 1
+    local positional = supports_position(src)
 
     -- a MONO source with NO position given is a UI/flat sound, but OpenAL
     -- spatializes every mono source: unless made listener-relative it sits at
     -- WORLD ORIGIN and distance-attenuates to silence the moment a game moves
     -- the listener (love.audio.setPosition). default it to relative so "play
     -- this sound" means "at the listener", not "at (0,0,0)"
-    if is_mono and settings.position == nil and settings.relative == nil then
+    if positional and settings.position == nil and settings.relative == nil then
         src:setRelative(true)
         src:setPosition(0, 0, 0)
     end
 
     if settings.position then
-        if is_mono then
+        if positional then
             src:setPosition(settings.position.x or 0, settings.position.y or 0, settings.position.z or 0)
             src:setAttenuationDistances(settings.ref_distance or 1, settings.max_distance or 50)
             src:setRolloff(settings.rolloff or 1)
@@ -245,12 +251,8 @@ function AudioTrack:_apply_settings(src, settings)
     end
 
     if settings.relative ~= nil then
-        if is_mono then
-            src:setRelative(settings.relative)
-            self.playback_state.relative = settings.relative
-        else
-            self.playback_state.relative = settings.relative
-        end
+        if positional then src:setRelative(settings.relative) end
+        self.playback_state.relative = settings.relative
     end
 end
 
@@ -283,14 +285,13 @@ function AudioTrack:refresh_volume()
 end
 
 function AudioTrack:set_pitch(pitch)
+    if not self.source.setPitch then return end
     self.source:setPitch(pitch)
     self.playback_state.pitch = pitch
 end
 
 function AudioTrack:update_position(position)
-    local is_mono = self.source:getChannelCount() == 1
-
-    if is_mono then
+    if supports_position(self.source) then
         self.source:setPosition(position.x, position.y, position.z)
         self.playback_state.source_position = position
     else
@@ -432,14 +433,14 @@ function AudioSystem:set_listener_position(x, y, z)
     self.listener_position.y = y
     self.listener_position.z = z
 
-    love.audio.setPosition(x, y, z)
+    if love.audio.setPosition then love.audio.setPosition(x, y, z) end
 
     -- this runs per frame in gameplay: only scan when some stereo track has
     -- ever gone spatial (mono sources are positioned by OpenAL directly)
     if (self._stereo_spatial_count or 0) > 0 then
         for _, channel in pairs(self.channels) do
             for _, track in pairs(channel.tracks) do
-                if track.playback_state.spatial_settings and track.source:getChannelCount() == 2 then
+                if track.playback_state.spatial_settings and not supports_position(track.source) then
                     track:_apply_spatial_effects(track.playback_state.spatial_settings, track.source)
                 end
             end
