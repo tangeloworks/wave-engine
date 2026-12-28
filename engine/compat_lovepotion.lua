@@ -175,6 +175,7 @@ function compat.install()
         end
         graphics.newText = graphics.newText or graphics.newTextBatch
         graphics.getShader = graphics.getShader or function() return nil end
+        graphics.getStencilTest = graphics.getStencilTest or function() return "always", 0 end
         graphics.setShader = graphics.setShader or function(shader)
             if shader ~= nil then
                 error("LÖVE Potion does not support runtime GLSL shaders", 2)
@@ -226,6 +227,7 @@ function compat.install()
         end
         love.window.getVSync = love.window.getVSync or one
         love.window.setVSync = love.window.setVSync or noop
+        love.window.setMode = love.window.setMode or always_true
         love.window.updateMode = love.window.updateMode or always_true
         love.window.hasFocus = love.window.hasFocus or always_true
         love.window.isVisible = love.window.isVisible or always_true
