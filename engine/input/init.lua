@@ -12,9 +12,10 @@ input_mgr.state = {
     primary_input_device = 'keyboard', -- 'keyboard', 'controller', 'mobile'
     device_switch_time = 0,
     last_input_source = nil,
-    -- Touch devices start without assuming a hardware keyboard. a real key
+    -- Touch and console devices start without assuming a hardware keyboard. a real key
     -- event flips this on, allowing keyboard bindings to appear when usable
-    keyboard_available = not (love.system.getOS() == 'Android' or love.system.getOS() == 'iOS')
+    keyboard_available = not (love.system.getOS() == 'Android' or love.system.getOS() == 'iOS'
+        or (platform and platform.is_console))
 }
 
 -- the runtime is the sole owner of LÖVE callbacks. optional tools can observe

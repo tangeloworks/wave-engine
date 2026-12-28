@@ -44,8 +44,8 @@ function Surface.density()
     if type(canvas)=='table' then
         canvas=type(canvas[1])=='table' and canvas[1][1] or canvas[1]
     end
-    if canvas then return densities[canvas] or canvas:getDPIScale() end
-    return love.graphics.getDPIScale()
+    if canvas then return densities[canvas] or (canvas.getDPIScale and canvas:getDPIScale()) or 1 end
+    return (love.graphics.getDPIScale and love.graphics.getDPIScale()) or 1
 end
 
 function Surface.new_canvas(w, h, settings)

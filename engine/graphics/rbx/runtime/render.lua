@@ -8564,7 +8564,7 @@ function RBX._construct(options, loading_owner)
     end
     self.auto_depth_clip = options.auto_depth_clip ~= false
     self.depth_clip_margin = options.depth_clip_margin or 48
-    self.depth_precision_ratio = options.depth_precision_ratio or 3200
+    self.depth_precision_ratio = options.depth_precision_ratio or 12000
     self.static_shape_depth_bias = options.static_shape_depth_bias or 0
     self.material_depth_bias = options.material_depth_bias or 0
     self.mesh_depth_bias = options.mesh_depth_bias or 0
@@ -18242,7 +18242,7 @@ function RBX:_update_camera_matrices(width, height)
             )
         end
     end
-    local precision_ratio = math.max(512, tonumber(self.depth_precision_ratio) or 3200)
+    local precision_ratio = math.max(512, tonumber(self.depth_precision_ratio) or 12000)
     near_clip = math.max(near_clip, math.min(far_clip * 0.5, far_clip / precision_ratio))
     far_clip = math.max(near_clip + 32, far_clip)
 
@@ -20903,20 +20903,23 @@ function RBX:_prepare_scene_frame_packet(hotspot_start, hotspot_add, hotspots)
             depth_clip_interval = 2
         end
         if depth_clip_interval <= 1 or ((self._draw_scene_pass_id - 1) % depth_clip_interval) == 0 then
+            local base_near = math.max(0.05, tonumber(self.camera.near_clip) or 0.5)
             local refined_far = RBX._compute_dynamic_far_clip_for_bounds(
                 self.camera.cframe,
                 self._visible_scene_bounds,
-                self._active_near_clip,
+                base_near,
                 self._active_far_clip,
                 self.depth_clip_margin
             )
             local refined_near = RBX._compute_dynamic_near_clip_for_bounds(
                 self.camera.cframe,
                 self._visible_scene_bounds,
-                self._active_near_clip,
+                base_near,
                 refined_far,
                 self.depth_clip_margin
             )
+            local precision_ratio = math.max(512, tonumber(self.depth_precision_ratio) or 12000)
+            refined_near = math.max(refined_near, math.min(refined_far * 0.5, refined_far / precision_ratio))
             local near_delta_ratio = relative_clip_change(self._active_near_clip, refined_near)
             local far_delta_ratio = relative_clip_change(self._active_far_clip, refined_far)
             if near_delta_ratio >= DEPTH_CLIP_REFINEMENT_MIN_DELTA_RATIO

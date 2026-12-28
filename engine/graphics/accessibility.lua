@@ -444,7 +444,7 @@ function PostFX.ensure_canvas(width, height)
     local Surface = require("engine/graphics/surface")
     if not Surface.matches(G.postfxCanvas, width, height) then
         G.postfxCanvas = Surface.new_canvas(width, height)
-        G.postfxCanvas:setWrap("clampzero", "clampzero")
+        G.postfxCanvas:setWrap("clampzero", "clampzero", "clampzero")
     end
     return G.postfxCanvas
 end

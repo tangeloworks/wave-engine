@@ -54,6 +54,7 @@ end
 --
 -- Call from love.load.
 function gamepadguesser.loadMappings(path_to_gamepadguesser)
+    if not (love.joystick and love.joystick.loadGamepadMappings) then return end
     local fpath = path_to_gamepadguesser .. "/assets/db/gamecontrollerdb.txt"
     love.joystick.loadGamepadMappings(fpath)
 end
@@ -77,8 +78,8 @@ end
 -- community-provided name instead of the driver name.
 function gamepadguesser.getJoystickName(joystick)
     local name
-    local mapping = joystick:getGamepadMappingString()
-    -- lovejs doesn't support mapping strings.
+    local mapping = joystick.getGamepadMappingString and joystick:getGamepadMappingString() or nil
+    -- lovejs and console runtimes don't support mapping strings.
     if mapping then
         name = getNameFromMapping(mapping)
     end

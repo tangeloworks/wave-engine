@@ -76,12 +76,29 @@ function FontManager.resolve_path(path)
     return nil
 end
 
+-- LÖVE Potion 3.0.2 Wrap_Font::HasGlyphs has an off-by-one loop bound
+-- (for index = 2; index < lua_gettop - 1), so 1-arg hasGlyphs(str) always
+-- returns false. Passing two trailing empty strings evaluates arg #2 safely.
+function FontManager.has_glyphs(font, text)
+    if not font or type(font.hasGlyphs) ~= "function" then return false end
+    if platform and platform.is_lovepotion then
+        local ok, res = pcall(font.hasGlyphs, font, text, text, text)
+        return ok and res == true
+    end
+    local ok, res = pcall(font.hasGlyphs, font, text)
+    return ok and res == true
+end
+
 -- ImageFonts have no typographic ascender/descender. some LÖVE 11.x builds
 -- expose an uninitialized ascent for them, getHeight is still reliable
 -- keep real outline-font metrics, but reject impossible/uninitialized values
 function FontManager.metrics(font)
     local height = font:getHeight()
-    local ascent, descent = math.abs(font:getAscent()), math.abs(font:getDescent())
+    local ascent = math.abs(font:getAscent())
+    -- LÖVE Potion 3.0.2 Wrap_Font::GetDescent accidentally returns GetDPIScale()
+    local descent = (platform and platform.is_lovepotion)
+        and math.max(0, height - ascent)
+        or math.abs(font:getDescent())
     if ascent ~= ascent or descent ~= descent or ascent + descent > height * 4
         or ascent + descent == 0 then
         return height, 0
@@ -320,12 +337,13 @@ local function _validated_font(path,size,hinting,dpiscale,fallbacks)
     -- LÖVE permanently caches a missing glyph's .notdef raster once drawn
     -- explicit variants must attach their fallback before raster validation
     if fallbacks and #fallbacks>0 then f:setFallbacks((table.unpack or unpack)(fallbacks)) end
-    if pcall(love.graphics.newText, f, VALIDATE_STRING) then return f end
+    local new_text = love.graphics.newText or love.graphics.newTextBatch
+    if not new_text or pcall(new_text, f, VALIDATE_STRING) then return f end
     for _, h in ipairs(VALIDATE_LADDER) do
         if h ~= hinting then
             local g = _new_font_with_fallback(path, size, h, dpiscale)
             if g and fallbacks and #fallbacks>0 then g:setFallbacks((table.unpack or unpack)(fallbacks)) end
-            if g and pcall(love.graphics.newText, g, VALIDATE_STRING) then
+            if g and pcall(new_text, g, VALIDATE_STRING) then
                 return g
             end
         end
@@ -355,6 +373,9 @@ local function _hint_key(h) return h == nil and "default" or tostring(h) end
 found, design-inherent or unfixable within the search space), "skipped"
 (remediation not applicable) ]]
 local function _remediated_font(path,size,hinting,font,filter_pixel,dpiscale,fallbacks)
+    if platform and platform.is_lovepotion then
+        return font, size, "skipped", nil
+    end
     local density = dpiscale or 1
     if not font or type(size) ~= "number"
         or size > REMEDIATE_MAX_SIZE or size < 6 then

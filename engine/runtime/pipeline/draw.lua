@@ -3,11 +3,11 @@ local render_policy = require('engine/graphics/presentation')
 
 local function reset_screen_state()
     love.graphics.origin()
-    love.graphics.setShader()
+    if love.graphics.setShader then love.graphics.setShader() end
     love.graphics.setScissor()
-    love.graphics.setStencilTest()
+    if love.graphics.setStencilTest then love.graphics.setStencilTest() end
     love.graphics.setColorMask(true, true, true, true)
-    love.graphics.setDepthMode()
+    if love.graphics.setDepthMode then love.graphics.setDepthMode() end
     love.graphics.setMeshCullMode('none')
     love.graphics.setBlendMode('alpha', 'alphamultiply')
     love.graphics.setColor(1, 1, 1, 1)

@@ -1796,9 +1796,9 @@ function Element:draw(parent_rect, content_only)
                 love.graphics.push("all")
                 love.graphics.origin()
                 love.graphics.setCanvas(canvas)
-                love.graphics.setShader()
-                love.graphics.setStencilTest()
-                love.graphics.setDepthMode("always", false)
+                if love.graphics.setShader then love.graphics.setShader() end
+                if love.graphics.setStencilTest then love.graphics.setStencilTest() end
+                if love.graphics.setDepthMode then love.graphics.setDepthMode("always", false) end
                 love.graphics.setMeshCullMode("none")
                 love.graphics.setBlendMode("alpha", "alphamultiply")
                 _setScissorRaw()
@@ -1984,9 +1984,9 @@ function Element:draw(parent_rect, content_only)
                 love.graphics.push("all")
                 love.graphics.origin()
                 love.graphics.setCanvas(canvas)
-                love.graphics.setShader()
-                love.graphics.setStencilTest()
-                love.graphics.setDepthMode("always", false)
+                if love.graphics.setShader then love.graphics.setShader() end
+                if love.graphics.setStencilTest then love.graphics.setStencilTest() end
+                if love.graphics.setDepthMode then love.graphics.setDepthMode("always", false) end
                 love.graphics.setMeshCullMode("none")
                 love.graphics.setBlendMode("alpha", "alphamultiply")
                 _setScissorRaw()

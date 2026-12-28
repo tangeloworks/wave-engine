@@ -611,11 +611,16 @@ end
 function Program:copy_data_to_clipboard()
     local serializedTable = serialize_table(self.data)
     local base64Data = base64.encode(serializedTable)
-    love.system.setClipboardText(base64Data)
+    if platform and platform.has_clipboard and love.system and love.system.setClipboardText then
+        love.system.setClipboardText(base64Data)
+    end
     return base64Data
 end
 
 function Program:paste_data_from_clipboard()
+    if not (platform and platform.has_clipboard and love.system and love.system.getClipboardText) then
+        return false, "Clipboard is unavailable"
+    end
     local clipboardText = love.system.getClipboardText()
     if not clipboardText or clipboardText == "" then
         return false, "Clipboard is empty"
@@ -641,11 +646,16 @@ end
 function Program:copy_profile_to_clipboard()
     local serializedTable = serialize_table(self.profile)
     local base64Data = base64.encode(serializedTable)
-    love.system.setClipboardText(base64Data)
+    if platform and platform.has_clipboard and love.system and love.system.setClipboardText then
+        love.system.setClipboardText(base64Data)
+    end
     return base64Data
 end
 
 function Program:paste_profile_from_clipboard()
+    if not (platform and platform.has_clipboard and love.system and love.system.getClipboardText) then
+        return false, "Clipboard is unavailable"
+    end
     local clipboardText = love.system.getClipboardText()
     if not clipboardText or clipboardText == "" then
         return false, "Clipboard is empty"

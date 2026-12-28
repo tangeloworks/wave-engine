@@ -166,7 +166,17 @@ function serialize_table(tbl)
 end
 
 function deserialize_table(str)
-  local f, err = load("return " .. str)
+  if type(str) ~= "string" or str:byte(1) == 27 then
+    error("Error loading serialized table: invalid input")
+  end
+  local src = "return " .. str
+  local f, err
+  if loadstring then
+    f, err = loadstring(src)
+    if f and setfenv then setfenv(f, {}) end
+  else
+    f, err = load(src, "deserialize", "t", {})
+  end
   if not f then
     error("Error loading serialized table: " .. err)
   end

@@ -38,7 +38,10 @@ local function looks_like_source(arg)
     return type(arg) == "string" and arg:find("\n") ~= nil
 end
 
-local original_new_shader = love.graphics.newShader
+local original_new_shader = love.graphics and love.graphics.newShader
+if not original_new_shader then
+    return { qualify_source = qualify_source }
+end
 
 function love.graphics.newShader(a, b, ...)
     if looks_like_source(a) then a = qualify_source(a) end

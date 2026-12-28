@@ -22,7 +22,16 @@ strangers must never reach plain load) ]]
 local serialize, deserialize
 
 local function sandboxed(str)
-    local chunk = load("return " .. tostring(str), "net", "t", {})
+    local raw = tostring(str)
+    if raw:byte(1) == 27 then return nil end
+    local src = "return " .. raw
+    local chunk
+    if loadstring then
+        chunk = loadstring(src, "net")
+        if chunk and setfenv then setfenv(chunk, {}) end
+    else
+        chunk = load(src, "net", "t", {})
+    end
     if not chunk then return nil end
     local ok, value = pcall(chunk)
     if not ok then return nil end

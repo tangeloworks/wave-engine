@@ -8,6 +8,7 @@ filedialog = {}
 local os_name = love.system.getOS()
 
 local function try_cmd(cmd)
+    if not (io and io.popen) then return nil end
     local f = io.popen(cmd)
     if not f then return nil end
     local result = f:read("*a")
@@ -16,7 +17,14 @@ local function try_cmd(cmd)
     return result
 end
 
-if os_name == "Windows" then
+if (platform and platform.is_console) or os_name == "Horizon" or os_name == "iOS" or os_name == "Android" then
+    function filedialog.open()
+        return nil, "File dialog unavailable on this platform"
+    end
+    function filedialog.save()
+        return nil, "File dialog unavailable on this platform"
+    end
+elseif os_name == "Windows" then
     local ffi = require "ffi"
     local bit = require "bit"
 

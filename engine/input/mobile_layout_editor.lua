@@ -237,7 +237,7 @@ local function build()
         if open and root then
             love.graphics.push("all")
             love.graphics.origin()
-            love.graphics.setShader()
+            if love.graphics.setShader then love.graphics.setShader() end
             root:draw()
             love.graphics.pop()
         end

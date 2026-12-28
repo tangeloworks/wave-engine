@@ -213,11 +213,11 @@ function State:draw(width, height)
     local graphics = love.graphics
     graphics.push("all")
     graphics.origin()
-    graphics.setShader()
+    if graphics.setShader then graphics.setShader() end
     graphics.setScissor()
-    graphics.setStencilTest()
+    if graphics.setStencilTest then graphics.setStencilTest() end
     graphics.setColorMask(true, true, true, true)
-    graphics.setDepthMode("always", false)
+    if graphics.setDepthMode then graphics.setDepthMode("always", false) end
     graphics.setMeshCullMode("none")
     graphics.setBlendMode("alpha", "alphamultiply")
     Splashy.draw()

@@ -2,6 +2,9 @@
 -- projects add their own work through the pipeline
 
 local Launcher = {}
+if love and love._console ~= nil then
+    require("engine/compat_lovepotion")
+end
 local Surface = require("engine/graphics/surface")
 local MIN_YIELDING_FRAME_SECONDS = 0.004
 
@@ -389,37 +392,40 @@ local function configure_runtime(project, load_descriptor)
         frame_deadline = deadline
     end
 
-    function love.run()
-        if love.load then love.load(love.arg.parseGameArguments(arg), arg) end
-        if love.timer then love.timer.step() end
-        local dt = 0
-        return function()
-            local frame_started = love.timer and love.timer.getTime()
-            if love.event then
-                love.event.pump()
-                for name, a, b, c, d, e, f in love.event.poll() do
-                    if name == "quit" then
-                        if not love.quit or not love.quit() then
-                            return a or 0
+    if not (platform and platform.is_lovepotion) then
+        function love.run()
+            if love.load then love.load(love.arg.parseGameArguments(arg), arg) end
+            if love.timer then love.timer.step() end
+            local dt = 0
+            return function()
+                local frame_started = love.timer and love.timer.getTime()
+                if love.event then
+                    love.event.pump()
+                    for name, a, b, c, d, e, f in love.event.poll() do
+                        if name == "quit" then
+                            if not love.quit or not love.quit() then
+                                return a or 0
+                            end
                         end
+                        love.handlers[name](a, b, c, d, e, f)
                     end
-                    love.handlers[name](a, b, c, d, e, f)
                 end
-            end
-            if love.timer then dt = love.timer.step() end
-            if love.update then love.update(dt) end
-            if love.graphics and love.graphics.isActive() then
-                love.graphics.origin()
-                love.graphics.clear(love.graphics.getBackgroundColor())
-                if love.draw then love.draw() end
-                love.graphics.present()
-            end
-            -- A fixed sleep dominates short frames when the player explicitly
-            -- disables both frame limits. Keep yielding for inactive windows.
-            if love.timer and love.timer.getTime() - frame_started < MIN_YIELDING_FRAME_SECONDS
-                and (not love.graphics or not love.graphics.isActive()
-                    or program.min_dt > 0 or love.window.getVSync() ~= 0) then
-                love.timer.sleep(0.001)
+                if love.timer then dt = love.timer.step() end
+                if love.update then love.update(dt) end
+                if love.graphics and love.graphics.isActive() then
+                    love.graphics.origin()
+                    love.graphics.clear(love.graphics.getBackgroundColor())
+                    if love.draw then love.draw() end
+                    love.graphics.present()
+                end
+                -- A fixed sleep dominates short frames when the player explicitly
+                -- disables both frame limits. Keep yielding for inactive windows.
+                local vsync = love.window and love.window.getVSync and love.window.getVSync() or 0
+                if love.timer and love.timer.getTime() - frame_started < MIN_YIELDING_FRAME_SECONDS
+                    and (not love.graphics or not love.graphics.isActive()
+                        or program.min_dt > 0 or vsync ~= 0) then
+                    love.timer.sleep(0.001)
+                end
             end
         end
     end
@@ -438,7 +444,7 @@ local function configure_runtime(project, load_descriptor)
     end
 
     function love.resize(width, height, graphics_reset)
-        local dpi = love.graphics.getDPIScale()
+        local dpi = love.graphics.getDPIScale and love.graphics.getDPIScale() or 1
         graphics_reset = graphics_reset == true or (last_dpi ~= nil and dpi ~= last_dpi)
         last_dpi = dpi
         width, height = width or love.graphics.getDimensions()
@@ -469,7 +475,8 @@ local function configure_runtime(project, load_descriptor)
     end
 
     function love.update(dt)
-        if last_dpi and love.graphics.getDPIScale() ~= last_dpi then love.resize() end
+        local current_dpi = love.graphics.getDPIScale and love.graphics.getDPIScale() or 1
+        if last_dpi and current_dpi ~= last_dpi then love.resize() end
         if CFG.flush_deferred_presentation then CFG.flush_deferred_presentation() end
         program.delta = dt
         program.frame_id = (program.frame_id or 0) + 1
@@ -496,7 +503,10 @@ local function configure_runtime(project, load_descriptor)
         end
     end
 
-    function love.draw()
+    function love.draw(screen)
+        if platform and platform.is_lovepotion and platform.console == "3DS" and screen == "bottom" then
+            return
+        end
         program.current_screen = screen or "default"
         program._drawing_frame = true
         local ok, err = pcall(function()
@@ -512,11 +522,11 @@ local function configure_runtime(project, load_descriptor)
             end
             program._presentation_target = nil
             pcall(love.graphics.setCanvas)
-            pcall(love.graphics.setShader)
+            if love.graphics.setShader then pcall(love.graphics.setShader) end
             error(err, 0)
         end
         program._presentation_target = nil
-        love.graphics.setShader()
+        if love.graphics.setShader then love.graphics.setShader() end
         pace_frame()
     end
 

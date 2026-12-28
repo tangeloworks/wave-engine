@@ -69,6 +69,7 @@ end
 Probe.band_holes = band_holes
 
 function Probe.probe(font, size)
+    if platform and platform.is_lovepotion then return nil end
     if not font or type(size) ~= "number" then return nil end
     if not canvas then
         -- this is a pixel-readback instrument, not a UI surface. its ranges

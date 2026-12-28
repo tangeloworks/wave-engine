@@ -25,6 +25,14 @@ function Window.resolve(project)
         window.minwidth, window.minheight = dimensions(project.minimum_size)
     end
     if not project.window then window.highdpi = true end
+    -- Console runtimes own a fixed framebuffer; match it so base_resolution
+    -- and aspect-ratio canvases align with the console screen instead of legacy desktop sizes
+    if love and love._console ~= nil and love.graphics and love.graphics.getDimensions then
+        local cw, ch = love.graphics.getDimensions()
+        if cw and ch and cw > 0 and ch > 0 then
+            window.width, window.height = cw, ch
+        end
+    end
     return window
 end
 

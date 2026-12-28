@@ -17,7 +17,11 @@ function pad_image_transparent(imgOrPath, pad)
                 error("Invalid image or path passed to pad_image_transparent: " .. tostring(imgOrPath))
             end
         end
-    elseif type(imgOrPath) == "userdata" and imgOrPath:typeOf("Image") then
+    elseif type(imgOrPath) == "userdata" and imgOrPath.typeOf
+        and (imgOrPath:typeOf("Image") or imgOrPath:typeOf("Texture")) then
+        if not imgOrPath.newImageData then
+            return imgOrPath
+        end
         img = imgOrPath:newImageData()
     elseif type(imgOrPath) == "userdata" and imgOrPath:typeOf("ImageData") then
         img = imgOrPath
@@ -420,7 +424,8 @@ function Image:on_property_changed(k, old, v)
         end
     elseif k == 'scale_type' or k == 'scaleType' then
         self:mark_dirty('scale_type')
-    elseif k == 'image' and type(v) == 'userdata' and v.typeOf and v:typeOf('Image') then
+    elseif k == 'image' and type(v) == 'userdata' and v.typeOf
+        and (v:typeOf('Image') or v:typeOf('Texture')) then
         self._srcW, self._srcH = v:getDimensions()
         self.quad = nil
     end
@@ -519,7 +524,7 @@ function Image:draw(parent_rect, content_only)
 
     local color = rt.color or d.color
     local r, g, b, a = color[1], color[2], color[3], color[4] * opacity
-    local shader = rt.shader
+    local shader = (not platform or platform.has_shaders ~= false) and rt.shader or nil
     local shaderParams = rt.shaderParams
     local draw_data = rt
 
@@ -641,7 +646,7 @@ function Image:_renderFrameToCanvas(size, d)
     love.graphics.origin()
     local prevCanvas = Surface.capture_render_target()
     love.graphics.setCanvas(rawget(self, "_shaderCanvas"))
-    love.graphics.setShader()
+    if love.graphics.setShader then love.graphics.setShader() end
     love.graphics.setBlendMode("alpha", "alphamultiply")
     love.graphics.setScissor()
     love.graphics.clear(0, 0, 0, 0)
@@ -949,7 +954,7 @@ function Image:_drawChildrenWithCanvas(rect, size, ax, ay)
         love.graphics.origin()
         local prevCanvas = Surface.capture_render_target()
         love.graphics.setCanvas(canvas)
-        love.graphics.setShader()
+        if love.graphics.setShader then love.graphics.setShader() end
         love.graphics.setBlendMode("alpha", "alphamultiply")
         love.graphics.setScissor()
         love.graphics.clear(0, 0, 0, 0)

@@ -44,6 +44,12 @@ local function draw_rotated_clip(entry,state)
     local clip=entry.clip
     local x,y=math.floor(clip.x),math.floor(clip.y)
     local w,h=math.max(1,math.ceil(clip.x+clip.w)-x),math.max(1,math.ceil(clip.y+clip.h)-y)
+    if (platform and platform.is_lovepotion) or not love.graphics.stencil then
+        Element._push_clip_scissor(x,y,w,h)
+        entry.node:draw(entry.parent_rect,true)
+        Element._pop_clip_scissor()
+        return
+    end
     local canvas=state.clip_canvas
     if not canvas or canvas:getWidth()<w or canvas:getHeight()<h
         or not Surface.matches(canvas,canvas:getWidth(),canvas:getHeight()) then

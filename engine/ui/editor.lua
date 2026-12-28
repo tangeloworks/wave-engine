@@ -1375,6 +1375,10 @@ local function replace_design_with_roots(roots)
 end
 
 local function import_from_clipboard()
+    if not (platform and platform.has_clipboard and love.system and love.system.getClipboardText) then
+        print("[ui editor] clipboard unavailable on this platform")
+        return false
+    end
     local text = love.system.getClipboardText() or ""
     local roots, err = import_lua_string(text)
     if not roots then
@@ -1387,6 +1391,10 @@ local function import_from_clipboard()
 end
 
 local function export_to_clipboard()
+    if not (platform and platform.has_clipboard and love.system and love.system.setClipboardText) then
+        print("[ui editor] clipboard unavailable on this platform")
+        return
+    end
     local out = export_design_to_lua()
     love.system.setClipboardText(out)
     print(("[ui editor] exported %d characters to the clipboard"):format(#out))

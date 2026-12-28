@@ -1010,7 +1010,7 @@ function Text:_resolveFontForGlyph(baseFont, style, char)
         end
     end
 
-    if baseFont:hasGlyphs(char) then
+    if FontManager.has_glyphs(baseFont, char) then
         byChar[char] = baseFont
         return baseFont
     end
@@ -1020,7 +1020,7 @@ function Text:_resolveFontForGlyph(baseFont, style, char)
     the glyph, otherwise the glyph would resolve to a chain font and raster
     on a different baseline than the eager path. runs at layout (parse) time,
     never mid-draw ]]
-    if FontManager.ensure_fallbacks(baseFont) and baseFont:hasGlyphs(char) then
+    if FontManager.ensure_fallbacks(baseFont) and FontManager.has_glyphs(baseFont, char) then
         byChar[char] = baseFont
         return baseFont
     end
@@ -1028,7 +1028,7 @@ function Text:_resolveFontForGlyph(baseFont, style, char)
     local chain = self:_getGlyphFallbackChain(baseFont, style)
     for i = 2, #chain do
         local fb = chain[i]
-        if fb and type(fb.hasGlyphs) == "function" and fb:hasGlyphs(char) then
+        if fb and FontManager.has_glyphs(fb, char) then
             byChar[char] = fb
             return fb
         end
@@ -1038,7 +1038,7 @@ function Text:_resolveFontForGlyph(baseFont, style, char)
         local path = FontManager.resolve_path(FONT_FALLBACK_BROAD) or FontManager.resolve_path(FontManager.FALLBACK_CJK)
         if path then
             local fb = self:obtainFont(path, style.fontSize or self.fontSize, style.pixelFont)
-            if fb:hasGlyphs(char) then
+            if FontManager.has_glyphs(fb, char) then
                 byChar[char] = fb
                 return fb
             end
@@ -1951,7 +1951,7 @@ function Text:createGlyphTexture(char, font, style)
     love.graphics.setCanvas(canvas)
     love.graphics.origin()
     love.graphics.setScissor()
-    love.graphics.setShader()
+    if love.graphics.setShader then love.graphics.setShader() end
     love.graphics.setBlendMode("alpha", "alphamultiply")
     love.graphics.setFont(font)
     rawset(self, "_rasterPrintScale", 1)
@@ -1986,16 +1986,21 @@ end
 function Text:buildCanvases(renderScale)
     -- one protected state boundary per bake (never per glyph). Font loading
     -- can invoke the probe, and failed rasters must not leak a target/stack
-    local depth = love.graphics.getStackDepth()
+    local getDepth = love.graphics.getStackDepth
+    local depth = getDepth and getDepth() or nil
     love.graphics.push("all")
-    love.graphics.setShader()
+    if love.graphics.setShader then love.graphics.setShader() end
     love.graphics.setBlendMode("alpha", "alphamultiply")
     local dpi = Surface.density()
     self._renderDPI = dpi
     rawset(self, "_buildingCanvases", true)
     local ok, err = xpcall(function() self:_buildCanvases(renderScale) end, debug.traceback)
     rawset(self, "_buildingCanvases", nil)
-    while love.graphics.getStackDepth() > depth do love.graphics.pop() end
+    if depth then
+        while getDepth() > depth do love.graphics.pop() end
+    else
+        love.graphics.pop()
+    end
     if not ok then error(err, 0) end
 end
 
@@ -2070,7 +2075,9 @@ function Text:_buildCanvases(renderScale)
         if firstFont then
             local atlasBase = 2048
             local atlasSize = math.max(512, math.floor(atlasBase * math.min(self._renderScale or 1, 2) + 0.5))
-            local atlasLimit = math.floor(love.graphics.getSystemLimits().texturesize / (self._renderDPI or 1))
+            local limits = love.graphics.getSystemLimits and love.graphics.getSystemLimits()
+            local maxTex = (limits and limits.texturesize) or 4096
+            local atlasLimit = math.floor(maxTex / (self._renderDPI or 1))
             atlasSize = math.min(atlasSize, atlasLimit)
             self._glyphAtlasCanvas = _text_new_canvas(atlasSize, atlasSize)
             _setTextureClamp(self._glyphAtlasCanvas)
@@ -2853,7 +2860,7 @@ function Text:_drawDynamicGlyphs(time)
     end
 
     local blendMode, alphaMode = love.graphics.getBlendMode()
-    local previousShader = love.graphics.getShader()
+    local previousShader = love.graphics.getShader and love.graphics.getShader() or nil
     local currentAlphaMode = alphaMode
     local function setCanvasAlpha(usePremultiplied)
         local desired = usePremultiplied and "premultiplied" or alphaMode
@@ -2928,7 +2935,7 @@ function Text:_drawDynamicGlyphs(time)
     for shaderName, shaderGlyphs in pairs(shaderGroups) do
         if #shaderGlyphs > 0 then
             local shaderData = shaderGlyphs[1].style.shader
-            local shader = getShader(shaderData.code)
+            local shader = (not platform or platform.has_shaders ~= false) and getShader(shaderData.code) or nil
 
             if shader then
                 if shaderData.params then
@@ -2939,7 +2946,7 @@ function Text:_drawDynamicGlyphs(time)
 
                 shader:send("time", time)
 
-                love.graphics.setShader(shader)
+                if love.graphics.setShader then love.graphics.setShader(shader) end
 
                 for _, glyph in ipairs(shaderGlyphs) do
                     local x, y, a, sx, sy, originX, originY = self:_computeGlyphTransform(glyph, time)
@@ -2997,13 +3004,13 @@ function Text:_drawDynamicGlyphs(time)
                     end
                 end
 
-                love.graphics.setShader()
+                if love.graphics.setShader then love.graphics.setShader() end
             end
         end
     end
 
     setCanvasAlpha(false)
-    love.graphics.setShader(previousShader)
+    if love.graphics.setShader then love.graphics.setShader(previousShader) end
 end
 
 local alignmentChart = {
@@ -3048,8 +3055,7 @@ local function _text_is_simple_unicode(text, font)
         end
         if not probe then return false end
     end
-    local ok, covered = pcall(probe.hasGlyphs, probe, text)
-    return ok and covered == true
+    return FontManager.has_glyphs(probe, text)
 end
 
 local function _text_has_line_break(text)
@@ -3151,7 +3157,8 @@ function Text:_ensureFastTextObject(d, eligibility_known)
             obj = nil
         end
         if not obj then
-            local ok, newObj = pcall(love.graphics.newText, font, text)
+            local new_text = love.graphics.newText or love.graphics.newTextBatch
+            local ok, newObj = pcall(new_text, font, text)
             if not ok or not newObj then return nil end
             obj = newObj
             rawset(self, "_fastTextObject", obj)
@@ -3384,7 +3391,8 @@ function Text:_buildFastLabelCommand(rect, rt, d, reuse)
             or rawget(self, "_fastRenderWidth") ~= render_width
             or render_width and rawget(self, "_fastRenderAlign") ~= d.textAlignX
             or not rawget(self, "_fastRenderObject") then
-            local render_object = love.graphics.newText(renderFont)
+            local new_text = love.graphics.newText or love.graphics.newTextBatch
+            local render_object = new_text(renderFont)
             if render_width then render_object:setf(text, render_width, d.textAlignX or "center") else render_object:set(text) end
             rawset(self, "_fastRenderObject", render_object)
             rawset(self, "_fastRenderFont", renderFont)
@@ -4121,11 +4129,12 @@ function Text:getRenderDiagnostics()
         end
     end
     return {windowLogical = {lg.getDimensions()}, framebufferPixels = {lg.getPixelDimensions()},
-        graphicsDPI = lg.getDPIScale(), windowDPI = love.window.getDPIScale(),
+        graphicsDPI = lg.getDPIScale and lg.getDPIScale() or 1,
+        windowDPI = love.window and love.window.getDPIScale and love.window.getDPIScale() or 1,
         target = texture(lg.getCanvas()), static = texture(self._staticCanvas),
         atlas = texture(self._glyphAtlasCanvas), quads = quads,
         font = {layoutRequestedSize = self.fontSize, requestedSize = info.requested_size, actualSize = info.size,
-            dpi = f:getDPIScale(), filter = {f:getFilter()}, generation = FontManager.generation(f),
+            dpi = f.getDPIScale and f:getDPIScale() or 1, filter = {f:getFilter()}, generation = FontManager.generation(f),
             remediation = info.stripe_verdict}, requestedScale = self.textScale,
         bakedScale = cmd and cmd.textObject and cmd.scale or self._renderScale,
         bakedDPI = cmd and cmd.textObject and cmd.dpi or self._renderDPI,

@@ -45,7 +45,7 @@ local fonts = {}
 local function font(name, size)
     size = math.max(6, math.floor(size + 0.5))
     local path = name and FontManager.resolve_path(name)
-    local dpi = love.graphics.getDPIScale()
+    local dpi = love.graphics.getDPIScale and love.graphics.getDPIScale() or 1
     local key = tostring(path or name) .. ":" .. size .. ":" .. dpi
     local cached = fonts[key]
     if cached then return cached end
@@ -83,7 +83,7 @@ local function fit(f, text, width)
     text = tostring(text)
     if width <= 0 then return "" end
     if f:getWidth(text) <= width then return text end
-    local ellipsis = f:hasGlyphs("…") and "…" or "..."
+    local ellipsis = FontManager.has_glyphs(f, "…") and "…" or "..."
     local low, high = 0, #text
     while low < high do
         local mid = math.floor((low + high + 1) / 2)
@@ -422,7 +422,7 @@ function Menu:draw(width, height, scale)
             if value then
                 local arrows = item.kind ~= "toggle"
                 local left, right = "‹", "›"
-                if arrows and not label_font:hasGlyphs("‹›") then left, right = "<", ">" end
+                if arrows and not FontManager.has_glyphs(label_font, "‹›") then left, right = "<", ">" end
                 shown = fit(label_font, arrows and (left .. "  " .. value .. "  " .. right) or value, row.w * 0.5)
                 value_w = label_font:getWidth(shown)
             end

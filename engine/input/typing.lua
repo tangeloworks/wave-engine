@@ -420,7 +420,7 @@ local function execute_type_action(action, key)
         c = function()
             local m = modifiers()
             if not m.meta then return end
-            if has_selection() then
+            if has_selection() and platform and platform.has_clipboard and love.system and love.system.setClipboardText then
                 local a, b = selection_range()
                 local selected = typing.text:sub(a + 1, b)
                 love.system.setClipboardText(selected or "")
@@ -432,7 +432,9 @@ local function execute_type_action(action, key)
             if has_selection() then
                 local a, b = selection_range()
                 local selected = typing.text:sub(a + 1, b)
-                love.system.setClipboardText(selected or "")
+                if platform and platform.has_clipboard and love.system and love.system.setClipboardText then
+                    love.system.setClipboardText(selected or "")
+                end
                 delete_range(a, b)
                 update_captured_element(); show_cursor()
             end
@@ -440,6 +442,7 @@ local function execute_type_action(action, key)
         v = function()
             local m = modifiers()
             if not m.meta then return end
+            if not (platform and platform.has_clipboard and love.system and love.system.getClipboardText) then return end
             local clip = love.system.getClipboardText() or ""
             if clip ~= "" then
                 insert_text_at_cursor(clip)
@@ -544,7 +547,7 @@ function typing.start_typing(element, initial_text)
     typing.cursor_blink_timer = 0
     input_mgr.state.typing = true
     input_mgr.state.captured_element = element
-    love.keyboard.setKeyRepeat(true)
+    if love.keyboard and love.keyboard.setKeyRepeat then love.keyboard.setKeyRepeat(true) end
     local is_mobile = input_mgr.mobile.is_mobile
     local force_virtual = element and element.force_virtual_keyboard
     typing.using_native_text_input = not (is_mobile and force_virtual)
@@ -649,7 +652,7 @@ function typing.stop_typing(keep_text)
     end
     input_mgr.state.typing = false
     input_mgr.state.captured_element = nil
-    love.keyboard.setKeyRepeat(false)
+    if love.keyboard and love.keyboard.setKeyRepeat then love.keyboard.setKeyRepeat(false) end
     love.keyboard.setTextInput(false)
     typing.using_native_text_input = false
     typing.hide_virtual_keyboard()

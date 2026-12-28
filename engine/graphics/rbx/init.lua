@@ -1,3 +1,26 @@
+if (platform and platform.is_lovepotion) or (love and love._console ~= nil) then
+    local console_name = tostring((platform and platform.console) or (love and love._console) or "Switch")
+    local MSG = "This project uses Wave Engine's 3D RBX renderer, which requires runtime GLSL shaders, depth buffers, and custom 3D vertex meshes that LÖVE Potion ("
+        .. console_name .. ") does not support."
+    local unsupported = {}
+    local function fail() return nil, MSG end
+    unsupported.new = fail
+    unsupported.prepare_runtime = fail
+    unsupported.new_viewer = fail
+    unsupported.debug_report = fail
+    unsupported.load_bytes = function() error(MSG, 2) end
+    unsupported.load_file = function() error(MSG, 2) end
+    unsupported.import_scene = function() error(MSG, 2) end
+    unsupported.import_renderables = function() error(MSG, 2) end
+    unsupported.load_scene = function() error(MSG, 2) end
+    setmetatable(unsupported, {
+        __index = function(_, key)
+            error(MSG .. " (accessed rbx." .. tostring(key) .. ")", 2)
+        end,
+    })
+    return unsupported
+end
+
 local import = require("engine/graphics/rbx/import")
 local love_loader = require("engine/graphics/rbx/love/loader")
 local public_options = require("engine/graphics/rbx/public_options")

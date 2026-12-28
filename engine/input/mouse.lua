@@ -14,6 +14,9 @@ mouse.state = {
 }
 local function has_system_cursor_support()
     return not input_mgr.mobile.is_mobile
+        and love.mouse ~= nil
+        and love.mouse.getSystemCursor ~= nil
+        and (not love.mouse.isCursorSupported or love.mouse.isCursorSupported())
 end
 mouse.cursor_states = {
     idle = { system = has_system_cursor_support() and love.mouse.getSystemCursor('arrow') or nil },
@@ -57,7 +60,15 @@ function mouse.update_display_offsets()
 end
 
 local function compute_mousepos(x, y)
-    local mx, my = x or ({ love.mouse.getPosition() })[1], y or ({ love.mouse.getPosition() })[2]
+    local mx, my = x, y
+    if mx == nil or my == nil then
+        if love.mouse and love.mouse.getPosition then
+            local px, py = love.mouse.getPosition()
+            mx, my = mx or px, my or py
+        else
+            mx, my = mx or -1, my or -1
+        end
+    end
 
     local ratio4by3 = G:getSetting("ratio4by3").value
 
@@ -144,7 +155,7 @@ local function update_cursor_state(new_state)
     if mouse.cursor_state == new_state then return end
     mouse.cursor_state = new_state
     local state = mouse.cursor_states[new_state]
-    if state and state.system and has_system_cursor_support() and love.mouse.setCursor then
+    if state and state.system and has_system_cursor_support() and love.mouse and love.mouse.setCursor then
         love.mouse.setCursor(state.system)
     end
 end

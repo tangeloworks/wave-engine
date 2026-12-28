@@ -1,5 +1,9 @@
 -- public entry points for starting a project through the LÖVE launcher
 
+if love and love._console ~= nil then
+    require("engine/compat_lovepotion")
+end
+
 -- the engine is large. With LuaJIT's default limits (1000 traces, 512 KB of
 -- machine code) a 3D scene fills the trace cache and LuaJIT flushes it about
 -- once a second, every flush runs the game interpreted until it recompiles,
