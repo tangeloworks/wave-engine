@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wave Engine documentation</title>
-<meta name="description" content="Guides and API index for Wave Engine, a LuaJIT framework on LÖVE 11.5.">
-<meta name="color-scheme" content="light">
+<title>Wave Engine Creator Docs</title>
+<meta name="description" content="Guides, examples and API reference for wave-engine on LÖVE 11.5.">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" type="image/png" href="assets/wave-engine.png">
 <link rel="stylesheet" href="assets/style.css">
 <script>document.documentElement.classList.add("js")</script>
@@ -14,111 +14,168 @@
 <body>
 <a class="skip" href="#content">Skip to content</a>
 
-<header class="topbar">
-  <button type="button" id="menu-toggle" aria-controls="sidebar" aria-expanded="false">Menu</button>
-  <a href="#overview"><img src="assets/wave-engine.png" width="25" height="25" alt="">Wave Engine</a>
+<header class="site-header">
+  <div class="header-left">
+    <button type="button" id="menu-toggle" class="icon-btn" aria-controls="sidebar" aria-expanded="false">Menu</button>
+    <a class="brand-link" href="#overview">
+      <img src="assets/wave-engine.png" width="28" height="28" alt="">
+      <span>Wave Engine</span>
+      <span class="brand-badge">Docs</span>
+    </a>
+    <nav class="top-nav" aria-label="Primary">
+      <a href="#quickstart">Guides</a>
+      <a href="#ui">UI &amp; Text</a>
+      <a href="#rbx">3D RBX</a>
+      <a href="#build">Distribution</a>
+      <a href="#api">API</a>
+    </nav>
+  </div>
+  <div class="header-right">
+    <button type="button" id="search-open" class="search-trigger" aria-label="Search documentation">
+      <span>Search docs...</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Switch to dark mode">Dark</button>
+    <a class="icon-btn" href="https://github.com/tangeloworks/wave-engine" target="_blank" rel="noopener">GitHub</a>
+  </div>
 </header>
 
-<nav id="sidebar" aria-label="Documentation">
-  <a class="brand" href="#overview">
-    <img src="assets/wave-engine.png" width="80" height="80" alt="">
-    <span>Wave Engine</span>
-  </a>
+<div class="docs-shell">
+  <nav id="sidebar" aria-label="Documentation">
+    <details class="nav-group" open>
+      <summary>Getting Started</summary>
+      <ul>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#quickstart">Quickstart</a></li>
+        <li><a href="#first-project">First project</a></li>
+        <li><a href="#examples">Showcases</a></li>
+      </ul>
+    </details>
 
-  <div class="search">
-    <input id="search" type="search" placeholder="Search documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false">
-    <ol id="results" hidden></ol>
-  </div>
+    <details class="nav-group" open>
+      <summary>Core Runtime</summary>
+      <ul>
+        <li><a href="#lifecycle">Project lifecycle</a></li>
+        <li><a href="#settings">Settings &amp; window</a></li>
+        <li><a href="#input">Input &amp; rebinding</a></li>
+        <li><a href="#services">Audio &amp; services</a></li>
+      </ul>
+    </details>
 
-  <div class="toc">
-    <p>Getting started</p>
-    <ul>
-      <li><a href="#quickstart">Quickstart</a></li>
-      <li><a href="#first-project">First project</a></li>
-      <li><a href="#examples">Example projects</a></li>
-    </ul>
-    <p>Core</p>
-    <ul>
-      <li><a href="#lifecycle">Project lifecycle</a></li>
-      <li><a href="#settings">Settings and window</a></li>
-      <li><a href="#input">Input</a></li>
-      <li><a href="#services">Audio and services</a></li>
-    </ul>
-    <p>Interface</p>
-    <ul>
-      <li><a href="#ui">UI</a></li>
-      <li><a href="#markup">Text markup</a></li>
-      <li><a href="#localization">Localization</a></li>
-      <li><a href="#editor">Native editor</a></li>
-    </ul>
-    <p>3D</p>
-    <ul>
-      <li><a href="#rbx">RBX renderer and physics</a>
-        <ul>
-          <li><a href="#rbx-world">World and camera</a></li>
-          <li><a href="#rbx-options">Options</a></li>
-          <li><a href="#rbx-physics">Physics and queries</a></li>
-          <li><a href="#rbx-character">Characters and cameras</a></li>
-          <li><a href="#rbx-places">Places and materials</a></li>
-        </ul>
-      </li>
-    </ul>
-    <p>Distribution</p>
-    <ul>
-      <li><a href="#build">Build and export</a></li>
-      <li><a href="#switch">Nintendo Switch</a></li>
-      <li><a href="#troubleshooting">Troubleshooting</a></li>
-    </ul>
-    <p>Reference</p>
-    <ul>
-      <li><a href="#api">API index</a></li>
-    </ul>
-    <p><a href="https://github.com/tangeloworks/wave-engine">GitHub repository</a></p>
-  </div>
-</nav>
+    <details class="nav-group" open>
+      <summary>UI &amp; Rich Text</summary>
+      <ul>
+        <li><a href="#ui">Elements &amp; menus</a></li>
+        <li><a href="#markup">Text markup</a></li>
+        <li><a href="#localization">Localization</a></li>
+        <li><a href="#editor">Visual UI editor</a></li>
+      </ul>
+    </details>
 
-<main id="content">
+    <details class="nav-group" open>
+      <summary>3D RBX Engine</summary>
+      <ul>
+        <li><a href="#rbx">RBX overview</a>
+          <ul>
+            <li><a href="#rbx-world">World &amp; camera</a></li>
+            <li><a href="#rbx-options">Constructor options</a></li>
+            <li><a href="#rbx-physics">Physics &amp; queries</a></li>
+            <li><a href="#rbx-character">Characters &amp; follow cam</a></li>
+            <li><a href="#rbx-places">Places &amp; materials</a></li>
+          </ul>
+        </li>
+      </ul>
+    </details>
 
-<h1 id="overview">Wave Engine</h1>
-<p>Wave Engine is a Lua framework for LÖVE 11.5. It provides UI, input, audio and persistent settings. The optional RBX module adds 3D rendering, scene import and rigid-body physics.</p>
-<p>The 0.1 API may change. Windows with LÖVE 11.5 is the tested desktop configuration.</p>
+    <details class="nav-group" open>
+      <summary>Distribution &amp; Ports</summary>
+      <ul>
+        <li><a href="#build">Build &amp; iOS packages</a></li>
+        <li><a href="#standalone">Standalone submodules</a></li>
+        <li><a href="#switch">Nintendo Switch</a></li>
+        <li><a href="#troubleshooting">Troubleshooting</a></li>
+      </ul>
+    </details>
 
-<h2 id="quickstart">Quickstart</h2>
-<ol>
-  <li>Install <a href="https://love2d.org/">LÖVE 11.5</a>.</li>
-  <li>Get the source and run it from the repository root.</li>
-</ol>
-<pre><code class="language-sh">git clone --depth 1 https://github.com/tangeloworks/wave-engine.git
+    <details class="nav-group" open>
+      <summary>Reference</summary>
+      <ul>
+        <li><a href="#api">API index</a></li>
+      </ul>
+    </details>
+
+    <div class="sidebar-links">
+      <a href="https://github.com/tangeloworks/wave-engine" target="_blank" rel="noopener">wave-engine repo</a>
+      <a href="https://github.com/tangeloworks/wave-showcases" target="_blank" rel="noopener">wave-showcases repo</a>
+      <a href="lovepotion.md">Switch build guide</a>
+    </div>
+  </nav>
+
+  <main id="content">
+    <section class="hero">
+      <div class="hero-head">
+        <img src="assets/wave-engine.png" width="52" height="52" alt="">
+        <div>
+          <h1 id="overview">Wave Engine Docs</h1>
+          <p class="hero-sub">LuaJIT framework on LÖVE 11.5 · 2D UI, rich text, audio, input and optional 3D RBX</p>
+        </div>
+      </div>
+      <p>wave-engine is built on LÖVE 11.5. it pulls together the stuff i kept rebuilding across games and tools: UI trees, animated rich text, localization across 16 languages (including Arabic and CJK), keyboard and gamepad rebinding, audio channels, generated sounds, saved settings and an optional built-in UI editor. if you need 3D, require the RBX module for scene rendering, rigid-body physics, raycasts, character controllers and <code>.rbxl</code> place import.</p>
+      <p>the 0.1 API can still shift as i build more projects with it. Windows on LÖVE 11.5 is the main desktop setup i test on.</p>
+    </section>
+
+    <div class="card-grid">
+      <a class="doc-card" href="#first-project">
+        <strong>Start a 2D project</strong>
+        <span>Set up <code>config.lua</code> and <code>main.lua</code> in two minutes.</span>
+      </a>
+      <a class="doc-card" href="#rbx-world">
+        <strong>Build a 3D RBX scene</strong>
+        <span>Parts, physics, raycasts, follow cameras and <code>.rbxl</code> places.</span>
+      </a>
+      <a class="doc-card" href="#editor">
+        <strong>Design with the UI editor</strong>
+        <span>Snap guides, live preview sizes and direct Lua export.</span>
+      </a>
+      <a class="doc-card" href="#switch">
+        <strong>Ship to iOS &amp; Switch</strong>
+        <span><code>.love</code> packs, iOS packed branches and LÖVE Potion <code>.nro</code> builds.</span>
+      </a>
+    </div>
+
+    <h2 id="quickstart">Quickstart</h2>
+    <p>install <a href="https://love2d.org/">LÖVE 11.5</a>, clone the engine and run it from the repo root.</p>
+    <pre><code class="language-sh">git clone --depth 1 https://github.com/tangeloworks/wave-engine.git
 cd wave-engine
 love .</code></pre>
-<p>On Windows, use the full path if <code>love</code> is missing from <code>PATH</code>.</p>
-<pre><code class="language-powershell">&amp; 'C:\Program Files\LOVE\love.exe' .</code></pre>
-<p>An empty checkout opens a setup screen. <a href="#first-project">Add a project</a> to run your code.</p>
+    <p>on Windows, run <code>lovec.exe</code> in PowerShell if you want console logs and tracebacks:</p>
+    <pre><code class="language-powershell">&amp; 'C:\Program Files\LOVE\lovec.exe' .</code></pre>
+    <p>an empty checkout shows a setup screen until you add a project under <code>projects/</code>.</p>
 
-<h2 id="first-project">First project</h2>
-<p>A project is a folder under <code>projects/</code> with two files. The folder name is the project ID and may use letters, digits, underscores and hyphens.</p>
-<pre><code class="language-text">projects/mygame/
-├── config.lua   settings read before the window opens
+    <h2 id="first-project">First project</h2>
+    <p>a project lives in <code>projects/&lt;id&gt;/</code> or in its own standalone repo with <code>vendor/wave-engine</code> pinned as a submodule. the folder name is the project ID and allows letters, digits, underscores and hyphens.</p>
+    <pre><code class="language-text">projects/mygame/
+├── config.lua   plain table read before LÖVE starts
 └── main.lua     your callbacks</code></pre>
 
-<p class="file">projects/mygame/config.lua</p>
-<pre><code class="language-lua">-- conf.lua loads this before LÖVE starts: keep it plain data
+    <p class="file">projects/mygame/config.lua</p>
+    <pre><code class="language-lua">-- conf.lua reads this before LÖVE starts its modules: keep it plain data
 return {
     id = "mygame",
     title = "My Game",
-    identity = "mygame",            -- save directory name
+    identity = "mygame",            -- save folder name
 
     minimum_size = "640x360",
     settings = {
-        resolution = "1280x720",    -- window size
+        resolution = "1280x720",
         vsync = true,
     },
 
     background_color = { 0.08, 0.09, 0.11, 1 },
 }</code></pre>
 
-<p class="file">projects/mygame/main.lua</p>
-<pre><code class="language-lua">local project = require("projects/mygame/config")
+    <p class="file">projects/mygame/main.lua</p>
+    <pre><code class="language-lua">local project = require("projects/mygame/config")
 
 local root
 
@@ -141,75 +198,80 @@ function project.draw(program)
 end
 
 return project</code></pre>
-<p>Set <code>local selected_project = "mygame"</code> in <code>conf.lua</code> and run <code>love .</code>.</p>
+    <p>set <code>local selected_project = "mygame"</code> in <code>conf.lua</code> and run <code>love .</code>.</p>
 
-<h2 id="examples">Example projects</h2>
-<p>Both games live in the optional <code>wave-showcases</code> repository. The engine repository keeps the screenshots in <code>media/</code>. In a showcase checkout, initialize its engine dependency and run the games.</p>
-<pre><code class="language-sh">git submodule update --init --depth 1 -- vendor/wave-engine
+    <h2 id="examples">Showcases</h2>
+    <p>both example games live in the public <a href="https://github.com/tangeloworks/wave-showcases" target="_blank" rel="noopener">tangeloworks/wave-showcases</a> repo so real games dont pull megabytes of demo assets when updating their submodule. screenshots stay in <code>media/</code>.</p>
+    <pre><code class="language-sh">git clone --recurse-submodules --shallow-submodules https://github.com/tangeloworks/wave-showcases.git
+cd wave-showcases
 love .                           # 2D showcase
-WAVE_PROJECT=showcase3d love .    # 3D showcase on Linux or macOS</code></pre>
-<p>In PowerShell, launch the 3D showcase with these commands.</p>
-<pre><code class="language-powershell">$env:WAVE_PROJECT = "showcase3d"
+WAVE_PROJECT=showcase3d love .   # 3D showcase on Linux or macOS</code></pre>
+    <p>in PowerShell for the 3D showcase:</p>
+    <pre><code class="language-powershell">$env:WAVE_PROJECT = "showcase3d"
 lovec .
 Remove-Item Env:WAVE_PROJECT</code></pre>
-<table>
-  <thead><tr><th>Project</th><th>Shows</th></tr></thead>
-  <tbody>
-    <tr><td><code>projects/showcase2d</code></td><td>A top-down shooter with menus, saved settings, sound, shake and touch controls. Set <code>demo</code> in its <code>config.lua</code> to <code>"game"</code>, <code>"fonts"</code>, <code>"markup"</code> or <code>"editor"</code>.</td></tr>
-    <tr><td><code>projects/showcase3d</code></td><td>A 3D scene using the RBX renderer, physics, cameras and a pause screen. Scene credits are in <code>robot64/NOTICE.md</code>.</td></tr>
-  </tbody>
-</table>
-<table>
-  <thead><tr><th>Controls</th><th>Keyboard and mouse</th><th>Gamepad</th></tr></thead>
-  <tbody>
-    <tr><td>Shooter: move, aim and fire</td><td>WASD; arrows or left mouse</td><td>Left stick; right stick</td></tr>
-    <tr><td>Shooter: dash, pause</td><td>E; Esc</td><td>Right bumper; Start</td></tr>
-    <tr><td>3D: move, jump</td><td>WASD; Space</td><td>Left stick; A</td></tr>
-    <tr><td>3D: camera, respawn, pause</td><td>Hold right mouse, wheel; R; Esc</td><td>Right stick; Y; Start</td></tr>
-    <tr><td>Rebind, fullscreen</td><td>F6; F11</td><td>Left stick click</td></tr>
-  </tbody>
-</table>
+    <table>
+      <thead><tr><th>Project</th><th>What it shows</th></tr></thead>
+      <tbody>
+        <tr><td><code>projects/showcase2d</code></td><td>Top-down room shooter with menus, saved settings, generated sound, screen shake and touch controls. Set <code>demo</code> in its <code>config.lua</code> to <code>"game"</code>, <code>"fonts"</code>, <code>"markup"</code> or <code>"editor"</code>.</td></tr>
+        <tr><td><code>projects/showcase3d</code></td><td>3D Robot 64 sandbox using the RBX renderer, 60 Hz physics, follow camera and pause menu. Credits live in <code>robot64/NOTICE.md</code>.</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>Controls</th><th>Keyboard &amp; mouse</th><th>Gamepad</th></tr></thead>
+      <tbody>
+        <tr><td>2D: move, aim and fire</td><td>WASD; arrows or left click</td><td>Left stick; right stick</td></tr>
+        <tr><td>2D: dash, pause</td><td>E; Esc</td><td>Right bumper; Start</td></tr>
+        <tr><td>3D: move, jump</td><td>WASD; Space</td><td>Left stick; A</td></tr>
+        <tr><td>3D: camera, respawn, pause</td><td>Hold right click, wheel; R; Esc</td><td>Right stick; Y; Start</td></tr>
+        <tr><td>Rebind, fullscreen</td><td>F6; F11</td><td>Left stick click</td></tr>
+      </tbody>
+    </table>
 
-<h2 id="lifecycle">Project lifecycle</h2>
-<h3 id="architecture">Startup and frame order</h3>
-<ol id="startup">
-  <li><code>conf.lua</code> selects a project and configures its window.</li>
-  <li><code>main.lua</code> starts the engine. The launcher applies saved settings, shows the optional splash, and calls <code>project.start(program)</code>.</li>
-  <li>Each frame runs the update stages, input, <code>project.update</code> and the draw stages in that order. The frame limiter runs last.</li>
-</ol>
+    <h2 id="lifecycle">Project lifecycle</h2>
+    <h3 id="architecture">Startup and frame order</h3>
+    <ol id="startup">
+      <li><code>conf.lua</code> reads <code>config.lua</code> before LÖVE initializes its modules and sets up the window.</li>
+      <li><code>main.lua</code> hands off to the engine launcher, which applies saved settings, plays the optional splash and calls <code>project.start(program)</code>.</li>
+      <li>each frame runs registered update stages, input updates, <code>project.update</code> and then the draw stages. the frame limiter runs last.</li>
+    </ol>
 
-<h3 id="source-layout">Source layout</h3>Source layout</h3>
-<pre><code class="language-text">conf.lua          window setup and project selection
+    <h3 id="source-layout">Source layout</h3>
+    <pre><code class="language-text">conf.lua          window setup and project selection
 main.lua          starts the selected project
-bootstrap.lua     entry point when the engine is a submodule
+bootstrap.lua     entry point when mounted as a submodule
 engine/
-  runtime/        launcher, settings, pipeline
+  compat_lovepotion.lua   built-in Nintendo Switch / LÖVE Potion compat layer
+  runtime/        launcher, settings, window, pipeline
   graphics/       Element, Text, Image, fonts
-  graphics/rbx/   optional 3D renderer and physics
+  graphics/rbx/   optional 3D renderer and rigid-body physics
   input/          keyboard, mouse, gamepad, touch, rebinding
   services/       timers, synth, shake, menu navigation
-  ui/             menu and native editor
+  ui/             menu panel and visual UI editor
   networking/     optional ENet client and server
 projects/         your local project folders</code></pre>
 
-<h3 id="callbacks">Project callbacks</h3>
-<p>Define callbacks on the project table. The engine owns <code>love.*</code> and exposes <code>program</code> as <code>G</code>.</p>
-<table>
-  <thead><tr><th>Callback</th><th>When it runs</th></tr></thead>
-  <tbody>
-    <tr><td><code>start(program)</code></td><td>Once, after the optional splash.</td></tr>
-    <tr><td><code>update(program, dt)</code></td><td>Every frame, after the engine's update stages.</td></tr>
-    <tr><td><code>draw(program)</code></td><td>Every frame, inside the draw pipeline (content phase).</td></tr>
-    <tr><td><code>resize(program, width, height, graphics_reset)</code></td><td>The window size or graphics context changed.</td></tr>
-    <tr><td><code>keypressed</code>, <code>mousepressed</code> and other input callbacks</td><td>LÖVE events, with <code>program</code> passed first.</td></tr>
-    <tr><td><code>quit(program)</code></td><td>On exit. Return <code>true</code> to cancel. Otherwise saves are written.</td></tr>
-  </tbody>
-</table>
-<p>The launcher creates <code>Element</code>, <code>Text</code>, <code>Image</code>, <code>vec2</code>, <code>input_mgr</code> and <code>audio</code> before <code>start</code>. Create UI and register input there, not at file load time.</p>
+    <h3 id="callbacks">Project callbacks</h3>
+    <p>put callbacks on your project table. the engine owns <code>love.*</code> and exposes <code>program</code> globally as <code>G</code>.</p>
+    <table>
+      <thead><tr><th>Callback</th><th>When it runs</th></tr></thead>
+      <tbody>
+        <tr><td><code>start(program)</code></td><td>Once after the optional splash.</td></tr>
+        <tr><td><code>update(program, dt)</code></td><td>Every frame after engine update stages.</td></tr>
+        <tr><td><code>draw(program)</code></td><td>Every frame inside the content draw phase.</td></tr>
+        <tr><td><code>resize(program, width, height, graphics_reset)</code></td><td>When the window size or graphics context changes.</td></tr>
+        <tr><td><code>keypressed</code>, <code>mousepressed</code> and other LÖVE events</td><td>Forwarded with <code>program</code> as the first argument.</td></tr>
+        <tr><td><code>quit(program)</code></td><td>On exit. Return <code>true</code> to cancel closing; otherwise saves flush.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout tip">
+      <span class="callout-title">Tip</span>
+      <p>the launcher creates <code>Element</code>, <code>Text</code>, <code>Image</code>, <code>vec2</code>, <code>input_mgr</code> and <code>audio</code> right before calling <code>start</code>. create UI trees and register actions inside <code>start</code> rather than at top-level file load time.</p>
+    </div>
 
-<h3 id="pipeline">Pipeline stages</h3>
-<p>Register named stages to order work within a frame.</p>
-<pre><code class="language-lua">G.pipeline:register("update", "simulation", function(dt)
+    <h3 id="pipeline">Pipeline stages</h3>
+    <p>register named stages when you want explicit ordering inside a frame.</p>
+    <pre><code class="language-lua">G.pipeline:register("update", "simulation", function(dt)
     -- advance the game
 end, { priority = 2, after = "INIT" })
 
@@ -218,124 +280,122 @@ G.pipeline:register("draw", "hud", function()
 end, { phase = "interface", priority = 30 })
 
 G.pipeline:remove("draw", "hud")</code></pre>
-<ul>
-  <li>Sectors: <code>update</code>, <code>draw</code>, <code>input_start</code>, <code>input_change</code>, <code>input_end</code>.</li>
-  <li>Draw phases, in order: <code>prepare</code>, <code>background</code>, <code>content</code> (default), <code>letterbox</code>, <code>overlay</code>, <code>interface</code>, <code>composite</code>, <code>capture</code>.</li>
-  <li>Within a phase, higher priority runs first. <code>after</code> orders a stage behind another one.</li>
-  <li>Registering a name that already exists in a sector is ignored. Remove it first to replace it.</li>
-  <li><code>enable</code>, <code>disable</code> and <code>is_enabled</code> take the sector and name.</li>
-</ul>
-<p>Use either <code>project.draw</code> or a draw stage for a given object.</p>
+    <ul>
+      <li>sectors: <code>update</code>, <code>draw</code>, <code>input_start</code>, <code>input_change</code>, <code>input_end</code>.</li>
+      <li>draw phases in order: <code>prepare</code>, <code>background</code>, <code>content</code> (default), <code>letterbox</code>, <code>overlay</code>, <code>interface</code>, <code>composite</code>, <code>capture</code>.</li>
+      <li>within a phase, higher priority runs first. <code>after</code> puts a stage behind another named stage.</li>
+      <li>re-registering an existing name in the same sector is ignored; remove it first if you want to replace it.</li>
+      <li><code>enable</code>, <code>disable</code> and <code>is_enabled</code> take the sector and stage name.</li>
+    </ul>
 
-<h2 id="settings">Settings and window</h2>
-<p>Put defaults in <code>config.lua</code>. Values a player changes are saved to <code>settings.cfg</code> in the save directory and override the defaults on the next start.</p>
+    <h2 id="settings">Settings &amp; window</h2>
+    <p>put defaults in <code>config.lua</code>. anything a player changes gets saved to <code>settings.cfg</code> in the project's save folder and overrides defaults on the next launch.</p>
 
-<h3 id="window">Window size and VSync</h3>
-<p><code>settings.resolution</code> sets the window size (<code>"WIDTHxHEIGHT"</code> or <code>"native"</code>), <code>settings.vsync</code> sets VSync, and <code>minimum_size</code> limits resizing.</p>
-<pre><code class="language-lua">minimum_size = "640x360",
+    <h3 id="window">Window size and VSync</h3>
+    <p><code>settings.resolution</code> sets the starting window size (<code>"WIDTHxHEIGHT"</code> or <code>"native"</code>), <code>settings.vsync</code> toggles VSync and <code>minimum_size</code> clamps resizing.</p>
+    <pre><code class="language-lua">minimum_size = "640x360",
 settings = {
     resolution = "1280x720",
     vsync = true,
 },</code></pre>
-<p>A <code>window</code> table is only needed by older projects and for advanced overrides.</p>
-<table>
-  <thead><tr><th><code>window</code> field</th><th>Default</th><th>Purpose</th></tr></thead>
-  <tbody>
-    <tr><td><code>width</code>, <code>height</code></td><td>from <code>resolution</code></td><td>Legacy size. Also sets a design resolution separate from the player's window.</td></tr>
-    <tr><td><code>vsync</code></td><td>—</td><td>Legacy. <code>settings.vsync</code> wins.</td></tr>
-    <tr><td><code>minwidth</code>, <code>minheight</code></td><td>1</td><td><code>minimum_size</code> wins.</td></tr>
-    <tr><td><code>resizable</code></td><td><code>true</code></td><td>Allow resizing.</td></tr>
-    <tr><td><code>highdpi</code></td><td><code>true</code> without a <code>window</code> table, otherwise <code>false</code></td><td>High-DPI surface.</td></tr>
-    <tr><td><code>usedpiscale</code></td><td><code>true</code></td><td>Use LÖVE's DPI scaling.</td></tr>
-    <tr><td><code>depth</code>, <code>stencil</code>, <code>msaa</code></td><td>24, 8, 0</td><td>Buffer formats.</td></tr>
-    <tr><td><code>borderless</code>, <code>maximized</code></td><td><code>false</code></td><td>Windowed decorations and state.</td></tr>
-  </tbody>
-</table>
+    <p>a separate <code>window</code> table is only needed for legacy projects or low-level overrides like custom MSAA or buffer depth.</p>
+    <table>
+      <thead><tr><th><code>window</code> field</th><th>Default</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>width</code>, <code>height</code></td><td>from <code>resolution</code></td><td>Legacy window/design size override.</td></tr>
+        <tr><td><code>vsync</code></td><td>from <code>settings.vsync</code></td><td>Legacy override; <code>settings.vsync</code> takes precedence.</td></tr>
+        <tr><td><code>minwidth</code>, <code>minheight</code></td><td>1</td><td><code>minimum_size</code> takes precedence.</td></tr>
+        <tr><td><code>resizable</code></td><td><code>true</code></td><td>Allow resizing.</td></tr>
+        <tr><td><code>highdpi</code></td><td><code>true</code> without <code>window</code>, else <code>false</code></td><td>High-DPI rendering surface.</td></tr>
+        <tr><td><code>usedpiscale</code></td><td><code>true</code></td><td>Use LÖVE DPI scaling.</td></tr>
+        <tr><td><code>depth</code>, <code>stencil</code>, <code>msaa</code></td><td>24, 8, 0</td><td>Framebuffer formats.</td></tr>
+        <tr><td><code>borderless</code>, <code>maximized</code></td><td><code>false</code></td><td>Window decoration and startup state.</td></tr>
+      </tbody>
+    </table>
 
-<h3 id="engine-settings">Engine settings</h3>
-<p>Only these names are valid under <code>settings</code>.</p>
-<table>
-  <thead><tr><th>Name</th><th>Default</th><th>Values</th></tr></thead>
-  <tbody>
-    <tr><td><code>resolution</code></td><td><code>"960x600"</code></td><td><code>"WxH"</code> or <code>"native"</code></td></tr>
-    <tr><td><code>fullscreen</code></td><td><code>"windowed"</code></td><td><code>windowed</code>, <code>borderless</code>, <code>exclusive</code></td></tr>
-    <tr><td><code>vsync</code></td><td><code>false</code></td><td>boolean</td></tr>
-    <tr><td><code>rate</code></td><td><code>-1</code></td><td>Frame limit up to 1000; 0 or less is uncapped</td></tr>
-    <tr><td><code>fps</code>, <code>perfstats</code></td><td><code>true</code>, <code>false</code></td><td>FPS counter, performance overlay</td></tr>
-    <tr><td><code>ratio4by3</code>, <code>stretch</code></td><td><code>false</code></td><td>4:3 canvas, and whether to stretch it</td></tr>
-    <tr><td><code>maxvol</code>, <code>musicvol</code>, <code>sfxvol</code></td><td>5</td><td>0 to 10</td></tr>
-    <tr><td><code>mono_audio</code></td><td><code>false</code></td><td>boolean</td></tr>
-    <tr><td><code>deadzone</code></td><td>0.3</td><td>0.1 to 1</td></tr>
-    <tr><td><code>rumble</code></td><td>65</td><td>0 to 100</td></tr>
-    <tr><td><code>colorblind</code></td><td><code>"none"</code></td><td><code>none</code>, <code>protanopia</code>, <code>deuteranopia</code>, <code>tritanopia</code></td></tr>
-    <tr><td><code>grayscale</code>, <code>high_contrast</code>, <code>reduced_motion</code></td><td><code>false</code></td><td>boolean</td></tr>
-    <tr><td><code>gamma</code></td><td>1.0</td><td>0.5 to 2.5</td></tr>
-    <tr><td><code>brightness</code></td><td>0</td><td>-0.5 to 0.5</td></tr>
-  </tbody>
-</table>
-<pre><code class="language-lua">local volume = CFG:getSetting("musicvol").value
+    <h3 id="engine-settings">Engine settings</h3>
+    <p>only these keys are accepted inside <code>settings</code>:</p>
+    <table>
+      <thead><tr><th>Name</th><th>Default</th><th>Values</th></tr></thead>
+      <tbody>
+        <tr><td><code>resolution</code></td><td><code>"960x600"</code></td><td><code>"WxH"</code> or <code>"native"</code></td></tr>
+        <tr><td><code>fullscreen</code></td><td><code>"windowed"</code></td><td><code>windowed</code>, <code>borderless</code>, <code>exclusive</code></td></tr>
+        <tr><td><code>vsync</code></td><td><code>false</code></td><td>boolean</td></tr>
+        <tr><td><code>rate</code></td><td><code>-1</code></td><td>FPS cap up to 1000; 0 or negative is uncapped</td></tr>
+        <tr><td><code>fps</code>, <code>perfstats</code></td><td><code>true</code>, <code>false</code></td><td>FPS counter, performance overlay</td></tr>
+        <tr><td><code>ratio4by3</code>, <code>stretch</code></td><td><code>false</code></td><td>4:3 canvas and stretch toggle</td></tr>
+        <tr><td><code>maxvol</code>, <code>musicvol</code>, <code>sfxvol</code></td><td>5</td><td>0 to 10</td></tr>
+        <tr><td><code>mono_audio</code></td><td><code>false</code></td><td>boolean</td></tr>
+        <tr><td><code>deadzone</code></td><td>0.3</td><td>0.1 to 1</td></tr>
+        <tr><td><code>rumble</code></td><td>65</td><td>0 to 100</td></tr>
+        <tr><td><code>colorblind</code></td><td><code>"none"</code></td><td><code>none</code>, <code>protanopia</code>, <code>deuteranopia</code>, <code>tritanopia</code></td></tr>
+        <tr><td><code>grayscale</code>, <code>high_contrast</code>, <code>reduced_motion</code></td><td><code>false</code></td><td>boolean</td></tr>
+        <tr><td><code>gamma</code></td><td>1.0</td><td>0.5 to 2.5</td></tr>
+        <tr><td><code>brightness</code></td><td>0</td><td>-0.5 to 0.5</td></tr>
+      </tbody>
+    </table>
+    <pre><code class="language-lua">local volume = CFG:getSetting("musicvol").value
 CFG:getSetting("musicvol").set(7)   -- validated, applied and saved
 
 program:add_setting_listener("reduced_motion", function(value, previous, program)
     camera_bob = not value
-end)   -- also called once right away</code></pre>
+end)   -- runs once right away too</code></pre>
 
-<h3 id="custom-settings">Project settings</h3>
-<p>Your own options go in <code>custom_settings</code>. Each needs a <code>default</code> and may have <code>title</code>, <code>choices</code>, <code>min</code>, <code>max</code>, <code>decimal</code>, <code>allow_arbitrary</code> and <code>changed</code>.</p>
-<pre><code class="language-lua">custom_settings = {
+    <h3 id="custom-settings">Project settings</h3>
+    <p>declare game-specific options under <code>custom_settings</code>. each entry needs a <code>default</code> and can define <code>title</code>, <code>choices</code>, <code>min</code>, <code>max</code>, <code>decimal</code>, <code>allow_arbitrary</code> and <code>changed</code>.</p>
+    <pre><code class="language-lua">custom_settings = {
     difficulty = {
         title = "Difficulty", default = "normal",
         choices = { "easy", "normal", "hard" },
         changed = function(value, previous, program) end,
     },
 },</code></pre>
-<pre><code class="language-lua">local difficulty = program:getCustomSetting("difficulty")
+    <pre><code class="language-lua">local difficulty = program:getCustomSetting("difficulty")
 local ok, err = program:setCustomSetting("difficulty", "hard")</code></pre>
 
-<h3 id="saves">Save data</h3>
-<p><code>program.data</code> and <code>program.profile</code> are tables that persist between runs. Call <code>program:save_data()</code> or <code>program:save_profile()</code> after important changes; both are also saved on quit. Set <code>no_save_mode = true</code> to skip loading and saving settings and data. Each project's <code>identity</code> selects its save directory.</p>
+    <h3 id="saves">Save data</h3>
+    <p><code>program.data</code> and <code>program.profile</code> persist across runs. call <code>program:save_data()</code> or <code>program:save_profile()</code> after important changes, and both flush on quit. set <code>no_save_mode = true</code> while testing if you want to skip loading and saving.</p>
 
-<h2 id="input">Input</h2>
-<h3 id="actions">Actions</h3>
-<p>Declare named actions in <code>config.lua</code> or call <code>input_mgr.define_action(name, spec)</code>.</p>
-<pre><code class="language-lua">actions = {
+    <h2 id="input">Input &amp; rebinding</h2>
+    <h3 id="actions">Actions</h3>
+    <p>define named actions in <code>config.lua</code> or call <code>input_mgr.define_action(name, spec)</code>.</p>
+    <pre><code class="language-lua">actions = {
     dash = { title = "Dash", keyboard = { "lshift", "e" }, joy = "rightshoulder" },
 },</code></pre>
-<pre><code class="language-lua">input_mgr.add_key_handler("dash", {
+    <pre><code class="language-lua">input_mgr.add_key_handler("dash", {
     pressed = function() player:dash() end,
     released = function() end,
 })</code></pre>
-<p>Each action has one handler table; adding another replaces it. Keys use LÖVE names, mouse buttons are <code>mouse1</code> to <code>mouse5</code>, and gamepad inputs use LÖVE button names plus <code>l2</code> and <code>r2</code>.</p>
-<table>
-  <thead><tr><th>Built-in action</th><th>Keys</th><th>Gamepad</th></tr></thead>
-  <tbody>
-    <tr><td><code>up</code>, <code>down</code>, <code>left</code>, <code>right</code></td><td>WASD and arrows</td><td>D-pad</td></tr>
-    <tr><td><code>aimup</code>, <code>aimdown</code>, <code>aimleft</code>, <code>aimright</code></td><td>arrows</td><td>—</td></tr>
-    <tr><td><code>jump</code></td><td>Space</td><td>A</td></tr>
-    <tr><td><code>shoot</code></td><td><code>mouse1</code></td><td><code>r2</code></td></tr>
-    <tr><td><code>roll</code>, <code>block</code>, <code>eat</code></td><td>E, left Shift, Q</td><td>right shoulder</td></tr>
-    <tr><td><code>item1</code> to <code>item3</code></td><td>1 to 3</td><td>right shoulder</td></tr>
-    <tr><td><code>pause</code></td><td>P</td><td>Start</td></tr>
-    <tr><td><code>quit</code></td><td>Esc</td><td>Back</td></tr>
-    <tr><td><code>fullscreen</code></td><td>F11</td><td>—</td></tr>
-    <tr><td><code>rebind_menu</code></td><td>F6</td><td>left stick click</td></tr>
-    <tr><td><code>camrecenter</code></td><td>—</td><td>right stick click</td></tr>
-  </tbody>
-</table>
-<p>A project action with a built-in name replaces both its keys and its gamepad buttons. Only <code>fullscreen</code> and the rebind menu do something without a handler of your own.</p>
+    <p>each action holds one handler table. keys use LÖVE key names, mouse buttons are <code>mouse1</code> to <code>mouse5</code> and gamepad buttons use LÖVE names plus <code>l2</code> and <code>r2</code>.</p>
+    <table>
+      <thead><tr><th>Built-in action</th><th>Keys</th><th>Gamepad</th></tr></thead>
+      <tbody>
+        <tr><td><code>up</code>, <code>down</code>, <code>left</code>, <code>right</code></td><td>WASD and arrows</td><td>D-pad</td></tr>
+        <tr><td><code>aimup</code>, <code>aimdown</code>, <code>aimleft</code>, <code>aimright</code></td><td>arrows</td><td>-</td></tr>
+        <tr><td><code>jump</code></td><td>Space</td><td>A</td></tr>
+        <tr><td><code>shoot</code></td><td><code>mouse1</code></td><td><code>r2</code></td></tr>
+        <tr><td><code>roll</code>, <code>block</code>, <code>eat</code></td><td>E, left Shift, Q</td><td>right shoulder</td></tr>
+        <tr><td><code>item1</code> to <code>item3</code></td><td>1 to 3</td><td>right shoulder</td></tr>
+        <tr><td><code>pause</code></td><td>P</td><td>Start</td></tr>
+        <tr><td><code>quit</code></td><td>Esc</td><td>Back</td></tr>
+        <tr><td><code>fullscreen</code></td><td>F11</td><td>-</td></tr>
+        <tr><td><code>rebind_menu</code></td><td>F6</td><td>left stick click</td></tr>
+        <tr><td><code>camrecenter</code></td><td>-</td><td>right stick click</td></tr>
+      </tbody>
+    </table>
 
-<h3 id="movement">Movement</h3>
-<p>One call combines the movement actions and the left stick. <code>x</code> is positive to the right and <code>y</code> is positive downward.</p>
-<pre><code class="language-lua">function project.update(program, dt)
+    <h3 id="movement">Movement</h3>
+    <p>one call merges keyboard directions and the left stick. <code>x</code> goes right and <code>y</code> goes down.</p>
+    <pre><code class="language-lua">function project.update(program, dt)
     local x, y = input_mgr.controller.get_active_direction_xy()
     player.x = player.x + x * 240 * dt
     player.y = player.y + y * 240 * dt
     if input_mgr.controller.is_action_active("dash") then --[[ held ]] end
 end</code></pre>
 
-<h3 id="pointer">Mouse, rumble and focus</h3>
-<pre><code class="language-lua">input_mgr.mouse.set_look_active(true)                 -- capture for mouse look
-local dx, dy = input_mgr.mouse.consume_look_delta()   -- once per frame
+    <h3 id="pointer">Mouse, rumble and focus</h3>
+    <pre><code class="language-lua">input_mgr.mouse.set_look_active(true)                 -- capture mouse look
+local dx, dy = input_mgr.mouse.consume_look_delta()   -- read once per frame
 local wheel = input_mgr.mouse.consume_wheel()
 
 input_mgr.vibration.pulse(0.6, 0.2)                   -- intensity, seconds
@@ -344,13 +404,13 @@ input_mgr.add_observer("focus", function(focused)
     if not focused then pause_game() end
 end)</code></pre>
 
-<h3 id="rebinding">Rebinding</h3>
-<p>Players rebind actions with F6, or your menu can call <code>input_mgr.open_rebind_menu()</code>. Bindings, including hold, toggle and disabled modes, are saved to <code>input_bindings.cfg</code>.</p>
+    <h3 id="rebinding">Rebinding</h3>
+    <p>players can press F6 or you can call <code>input_mgr.open_rebind_menu()</code>. custom bindings (including hold, toggle and disabled modes) save to <code>input_bindings.cfg</code>.</p>
 
-<h2 id="services">Audio and services</h2>
-<h3 id="audio">Audio</h3>
-<p>Set <code>assets.audio</code> to a folder with <code>music/</code> and <code>sfx/</code> subfolders. Files are registered by name without extension. Music streams; effects are held in memory. Levels follow the volume settings.</p>
-<pre><code class="language-lua">-- config.lua
+    <h2 id="services">Audio &amp; services</h2>
+    <h3 id="audio">Audio</h3>
+    <p>point <code>assets.audio</code> at a folder containing <code>music/</code> and <code>sfx/</code>. files register by filename without extension. music streams from disk while sfx stay in memory, and channel volume follows the settings store.</p>
+    <pre><code class="language-lua">-- config.lua
 assets = { audio = "projects/mygame/assets/audio" },
 
 -- main.lua
@@ -358,21 +418,21 @@ audio:play("music", "theme", { loop = true })
 audio:play("sfx", "jump", { pitch = 1.1 })
 audio:stop("music", "theme")</code></pre>
 
-<h3 id="synth">Generated sound effects</h3>
-<p>Configure each synthesized layer with <code>wave</code> (<code>sine</code>, <code>square</code>, <code>triangle</code>, <code>saw</code>, <code>noise</code>), <code>freq</code>, <code>freq_end</code>, <code>duration</code>, <code>delay</code>, <code>attack</code>, <code>release</code>, <code>volume</code>, <code>vibrato</code> and <code>lowpass</code>.</p>
-<pre><code class="language-lua">local Synth = require("engine/services/synth")
+    <h3 id="synth">Generated sound effects</h3>
+    <p>build quick placeholder or retro sfx without wav files using <code>wave</code> (<code>sine</code>, <code>square</code>, <code>triangle</code>, <code>saw</code>, <code>noise</code>), <code>freq</code>, <code>freq_end</code>, <code>duration</code>, <code>delay</code>, <code>attack</code>, <code>release</code>, <code>volume</code>, <code>vibrato</code> and <code>lowpass</code>.</p>
+    <pre><code class="language-lua">local Synth = require("engine/services/synth")
 Synth.register({
     coin = { wave = "square", freq = 880, freq_end = 1320, duration = 0.12, volume = 0.25 },
 })
 audio:play("sfx", "coin")</code></pre>
 
-<h3 id="timers">Timers</h3>
-<pre><code class="language-lua">timers.after(1.5, function() print("later") end)
+    <h3 id="timers">Timers</h3>
+    <pre><code class="language-lua">timers.after(1.5, function() print("later") end)
 timers.every(0.5, function() print("tick") end, 6)   -- six times</code></pre>
-<p><code>program:setPause(true)</code> pauses timers and other pausable objects.</p>
+    <p><code>program:setPause(true)</code> pauses timers and any other pausable objects.</p>
 
-<h3 id="shake">Camera shake</h3>
-<pre><code class="language-lua">local Shake = require("engine/services/shake")
+    <h3 id="shake">Camera shake</h3>
+    <pre><code class="language-lua">local Shake = require("engine/services/shake")
 local offset = { x = 0, y = 0 }
 
 local shaker = Shake.new(function(shake)
@@ -381,11 +441,11 @@ local shaker = Shake.new(function(shake)
 end, { name = "camera_shake", mode = "2d" })
 shaker:Start()
 shaker:Shake(Shake.Presets.Bump)</code></pre>
-<p>Presets include <code>Bump</code>, <code>Explosion</code>, <code>Earthquake</code> and <code>Vibration</code>. The <code>reduced_motion</code> setting is respected.</p>
+    <p>built-in presets are <code>Bump</code>, <code>Explosion</code>, <code>Earthquake</code> and <code>Vibration</code>. <code>reduced_motion</code> is respected automatically.</p>
 
-<h3 id="networking">Networking</h3>
-<p>Optional ENet client and server. Updates join the pipeline automatically; outside the engine runtime call <code>network.update(dt)</code>.</p>
-<pre><code class="language-lua">local network = require("engine/networking")
+    <h3 id="networking">Networking</h3>
+    <p>optional ENet client and server. updates hook into the pipeline automatically when running inside the engine; otherwise call <code>network.update(dt)</code>.</p>
+    <pre><code class="language-lua">local network = require("engine/networking")
 
 local server = network.host({ port = 22122 })
 server:on("connect", function(player)
@@ -398,12 +458,12 @@ client:on("welcome", function(data) print(data.message) end)
 -- later
 client:close()
 server:close()</code></pre>
-<p>The loopback path has been tested. Authenticate peers and validate game messages before exposing a host to the internet.</p>
+    <p>loopback is tested. if you expose a server to the internet, handle peer authentication and message validation in your game code.</p>
 
-<h2 id="ui">UI</h2>
-<h3 id="elements">Elements</h3>
-<p><code>Element</code> is the base box. <code>Text</code> and <code>Image</code> build on it. <code>position</code>, <code>size</code> and <code>anchor</code> take <code>{ scale = vec2(), offset = vec2() }</code>: scale is relative to the parent, offset is in pixels. Colors are <code>{ r, g, b, a }</code> from 0 to 1.</p>
-<pre><code class="language-lua">local panel = Element {
+    <h2 id="ui">Elements &amp; menus</h2>
+    <h3 id="elements">Elements</h3>
+    <p><code>Element</code> is the base UI node, and <code>Text</code> and <code>Image</code> extend it. <code>position</code>, <code>size</code> and <code>anchor</code> take <code>{ scale = vec2(), offset = vec2() }</code> where scale is relative to the parent and offset is in logical pixels. colors use 0 to 1 RGBA tables.</p>
+    <pre><code class="language-lua">local panel = Element {
     position = { scale = vec2(0.5, 0.5) }, anchor = { scale = vec2(0.5, 0.5) },
     size = { scale = vec2(0.6, 0.5) },
     show_fill = true, fill_color = { 0.09, 0.14, 0.22, 1 }, corner_radius = 16,
@@ -413,20 +473,20 @@ local title = panel:add(Text {
     name = "title", text = "Paused", fontSize = 36,
     size = { scale = vec2(1, 0.25) },
 })</code></pre>
-<p>Draw each root once per frame with <code>panel:draw()</code>; children draw with it. Remove with <code>element:remove()</code>. Other options include <code>visible</code>, <code>zindex</code>, <code>rotation</code>, <code>clip_mode</code>, <code>shader</code>, <code>on_draw(self, size)</code> and <code>scroll</code>.</p>
-<table>
-  <thead><tr><th>Callback</th><th>Fires on</th></tr></thead>
-  <tbody>
-    <tr><td><code>on_mouse_enter</code>, <code>on_mouse_leave</code></td><td>Hover</td></tr>
-    <tr><td><code>on_mouse_click</code>, <code>on_mouse_release</code></td><td>Button down, button up</td></tr>
-    <tr><td><code>on_mouse_clicked</code></td><td>A completed click: <code>(self, button, x, y)</code></td></tr>
-    <tr><td><code>on_touch_press</code>, <code>on_touch_move</code>, <code>on_touch_release</code></td><td>Touch</td></tr>
-  </tbody>
-</table>
-<p>Passing a mouse or touch callback to the constructor enables hit testing. If you assign handlers later, also set <code>mousecheck = true</code>.</p>
+    <p>draw each root once per frame with <code>panel:draw()</code> and detach with <code>element:remove()</code>. extra properties include <code>visible</code>, <code>zindex</code>, <code>rotation</code>, <code>clip_mode</code>, <code>shader</code>, <code>on_draw(self, size)</code> and <code>scroll</code>.</p>
+    <table>
+      <thead><tr><th>Callback</th><th>When it fires</th></tr></thead>
+      <tbody>
+        <tr><td><code>on_mouse_enter</code>, <code>on_mouse_leave</code></td><td>Hover enter and exit</td></tr>
+        <tr><td><code>on_mouse_click</code>, <code>on_mouse_release</code></td><td>Pointer press and release</td></tr>
+        <tr><td><code>on_mouse_clicked</code></td><td>Completed click: <code>(self, button, x, y)</code></td></tr>
+        <tr><td><code>on_touch_press</code>, <code>on_touch_move</code>, <code>on_touch_release</code></td><td>Touch input</td></tr>
+      </tbody>
+    </table>
+    <p>passing any pointer or touch callback to the constructor enables hit testing automatically. if you attach handlers later, set <code>mousecheck = true</code>.</p>
 
-<h3 id="layout-helpers">Lists and grids</h3>
-<pre><code class="language-lua">local list = Element {
+    <h3 id="layout-helpers">Lists and grids</h3>
+    <pre><code class="language-lua">local list = Element {
     position = { scale = vec2(0.5, 0.5) }, anchor = { scale = vec2(0.5, 0.5) },
     size = { offset = vec2(280, 200) },
 }
@@ -435,41 +495,41 @@ for _, label in ipairs({ "New game", "Options", "Quit" }) do
         show_fill = true, fill_color = { 0.12, 0.20, 0.30, 1 } })
 end
 list:layout_list({ direction = "vertical", spacing = { offset = vec2(0, 10) } })</code></pre>
-<p><code>layout_grid({ columns, cellSize, cellPadding, start })</code> arranges children in cells. Layout runs when called, so call it again after adding children.</p>
+    <p><code>layout_grid({ columns, cellSize, cellPadding, start })</code> arranges children into cells. call the layout helper again after adding or removing children.</p>
 
-<h3 id="text">Text</h3>
-<table>
-  <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
-  <tbody>
-    <tr><td><code>text</code>, <code>font</code>, <code>fontSize</code></td><td>size 20</td><td><code>font</code> is a name, path or LÖVE Font</td></tr>
-    <tr><td><code>textColor</code>, <code>outlineColor</code>, <code>outlineThickness</code></td><td>thickness 0</td><td>Fill and outline</td></tr>
-    <tr><td><code>textAlignX</code>, <code>textAlignY</code></td><td><code>"center"</code></td><td><code>left</code>/<code>center</code>/<code>right</code>, <code>top</code>/<code>center</code>/<code>bottom</code></td></tr>
-    <tr><td><code>wrapMode</code>, <code>maxWidth</code></td><td><code>"word"</code></td><td>Use <code>"none"</code> to disable wrapping</td></tr>
-    <tr><td><code>textFits</code></td><td><code>true</code></td><td>Shrink text that would overflow</td></tr>
-    <tr><td><code>textScaled</code></td><td><code>false</code></td><td>Scale text to fill the box</td></tr>
-    <tr><td><code>lineHeight</code>, <code>letterSpacing</code></td><td>line height 1.2</td><td>Spacing</td></tr>
-    <tr><td><code>richText</code></td><td>on</td><td>Set <code>false</code> to show angle brackets literally</td></tr>
-  </tbody>
-</table>
-<p>Update content with <code>label:setText(value)</code>. To make a field editable, call <code>input_mgr.typing.make_element_editable(label, { on_return = fn })</code>.</p>
+    <h3 id="text">Text</h3>
+    <table>
+      <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>text</code>, <code>font</code>, <code>fontSize</code></td><td>size 20</td><td><code>font</code> accepts a name, path or LÖVE Font</td></tr>
+        <tr><td><code>textColor</code>, <code>outlineColor</code>, <code>outlineThickness</code></td><td>thickness 0</td><td>Fill color and stroke</td></tr>
+        <tr><td><code>textAlignX</code>, <code>textAlignY</code></td><td><code>"center"</code></td><td><code>left</code>/<code>center</code>/<code>right</code>, <code>top</code>/<code>center</code>/<code>bottom</code></td></tr>
+        <tr><td><code>wrapMode</code>, <code>maxWidth</code></td><td><code>"word"</code></td><td>Use <code>"none"</code> to disable wrapping</td></tr>
+        <tr><td><code>textFits</code></td><td><code>true</code></td><td>Shrink text that would overflow</td></tr>
+        <tr><td><code>textScaled</code></td><td><code>false</code></td><td>Scale text to fill the box</td></tr>
+        <tr><td><code>lineHeight</code>, <code>letterSpacing</code></td><td>line height 1.2</td><td>Line and glyph spacing</td></tr>
+        <tr><td><code>richText</code></td><td><code>true</code></td><td>Set <code>false</code> for literal angle brackets</td></tr>
+      </tbody>
+    </table>
+    <p>update text with <code>label:setText(value)</code>. turn a label into an input field with <code>input_mgr.typing.make_element_editable(label, { on_return = fn })</code>.</p>
 
-<h3 id="images">Images and assets</h3>
-<pre><code class="language-lua">local logo = Image {
-    source = "iconimg.png",              -- bundled default icon
+    <h3 id="images">Images and shared icons</h3>
+    <pre><code class="language-lua">local logo = Image {
+    source = "iconimg.png",              -- bundled fallback icon
     size = { offset = vec2(64, 64) },
-    resample_mode = "linear",            -- shared icons use linear, sprites use nearest
+    resample_mode = "linear",            -- linear for icons, nearest for pixel art
 }</code></pre>
-<p>Images and fonts are found in the project's <code>assets.image_roots</code> and <code>assets.font_roots</code> before the engine's. <code>assets.default_font</code> names a file in a font root. Poppins Regular and Black are bundled. Paths are LÖVE virtual paths; absolute filesystem paths are rejected.</p>
-<pre><code class="language-lua">local assets = require("engine/assets").new({ project_root = "projects/mygame/assets" })
+    <p>images and fonts search your project's <code>assets.image_roots</code> and <code>assets.font_roots</code> before falling back to engine assets. Poppins Regular and Black ship bundled. absolute OS paths are rejected.</p>
+    <pre><code class="language-lua">local assets = require("engine/assets").new({ project_root = "projects/mygame/assets" })
 local tiles = assets:image("tiles.png")   -- also :resolve, :font, :source</code></pre>
-<p>Generate PNGs from the bundled Doodle and dooicons SVGs before using a shared icon.</p>
-<pre><code class="language-sh">python -m pip install resvg-py==0.5.0
+    <p>to use the bundled Doodle and dooicons icon sets in LÖVE, render their SVGs to 96x96 PNGs once on desktop:</p>
+    <pre><code class="language-sh">python -m pip install resvg-py==0.5.0
 python tools/build_icons.py</code></pre>
-<pre><code class="language-lua">Image { source = "icons/doodle/home.png", size = { offset = vec2(48, 48) } }</code></pre>
+    <pre><code class="language-lua">Image { source = "icons/doodle/home.png", size = { offset = vec2(48, 48) } }</code></pre>
 
-<h3 id="menus">Menus</h3>
-<p><code>engine/ui/menu</code> is a pause and settings panel that works with mouse, keyboard and gamepad. Items are buttons, or <code>toggle</code>, <code>choice</code> or <code>range</code> rows with <code>get</code> and <code>set</code>.</p>
-<pre><code class="language-lua">local project = require("projects/mygame/config")
+    <h3 id="menus">Menus</h3>
+    <p><code>engine/ui/menu</code> gives you a ready-made pause/settings panel with mouse, keyboard and gamepad support.</p>
+    <pre><code class="language-lua">local project = require("projects/mygame/config")
 local Menu = require("engine/ui/menu")
 local menu
 
@@ -502,7 +562,7 @@ function project.start(program)
     input_mgr.add_key_handler("pause", { pressed = function()
         if menu:is_open() then
             close()
-        elseif program.frame_id ~= closed_frame then  -- Start also accepts a row
+        elseif program.frame_id ~= closed_frame then
             menu:open()
             program:setPause(true)
         end
@@ -512,59 +572,56 @@ end
 function project.update(program, dt)
     menu:update(dt)
     if menu:is_open() then return end
-    -- game logic
 end
 
 function project.draw(program)
-    -- draw the game first
     menu:draw(program.resolution.x, program.resolution.y, 1)
 end
 
 return project</code></pre>
-<p>For your own visuals, <code>engine/services/menu_navig</code> provides only the navigation: <code>MenuNavig.new({ items, on_change, on_cancel })</code> with <code>open</code>, <code>close</code> and <code>destroy</code>.</p>
+    <p>if you want to draw your own UI and only reuse navigation state, load <code>engine/services/menu_navig</code>.</p>
 
-<h2 id="markup">Text markup</h2>
-<p>Angle-bracket tags style parts of any <code>Text</code>. Close each with a matching tag; tags can nest.</p>
-<pre><code class="language-lua">Text {
+    <h2 id="markup">Text markup</h2>
+    <p>wrap parts of any <code>Text</code> string in angle-bracket tags to change styling or animate glyphs.</p>
+    <pre><code class="language-lua">Text {
     size = { scale = vec2(1, 1) }, fontSize = 36,
     text = "&lt;color=#65d6ff&gt;Color&lt;/color&gt; &lt;bold=1.5&gt;bold&lt;/bold&gt; "
         .. "&lt;wave=2,8&gt;wavy text&lt;/wave&gt; &lt;rainbow=0.4,0.7,fill&gt;moving color&lt;/rainbow&gt;",
 }</code></pre>
 
-<h3 id="tags">Tags</h3>
-<table>
-  <thead><tr><th>Tag</th><th>Value</th></tr></thead>
-  <tbody>
-    <tr><td><code>color</code></td><td>Name, <code>#RRGGBB</code>, <code>#RRGGBBAA</code> or 0–1 components; optional <code>,fill</code> or <code>,stroke</code></td></tr>
-    <tr><td><code>outlineColor</code>, <code>outlineThickness</code>, <code>blockOutline</code></td><td>Colour; pixels; square outline</td></tr>
-    <tr><td><code>bold</code>, <code>italic</code></td><td>Strength (default 1)</td></tr>
-    <tr><td><code>size</code>, <code>font</code>, <code>pixelFont</code></td><td>Font size; font name; <code>true</code></td></tr>
-    <tr><td><code>opacity</code></td><td>0–1; optional <code>,fill</code> or <code>,stroke</code></td></tr>
-    <tr><td><code>backdrop</code>, <code>dropshadow</code></td><td><code>color[,x[,y[,blur]]]</code></td></tr>
-    <tr><td><code>rainbow</code></td><td><code>speed,saturation[,fill|stroke]</code></td></tr>
-    <tr><td><code>wave</code>, <code>shake</code></td><td><code>amplitude,frequency</code></td></tr>
-    <tr><td><code>wavy</code>, <code>jingle</code>, <code>loop</code>, <code>worm</code></td><td><code>amplitude,frequency</code> (optional)</td></tr>
-    <tr><td><code>tremble</code></td><td>Amplitude (default 2)</td></tr>
-    <tr><td><code>float</code></td><td><code>amplitude,frequency[,x|y]</code></td></tr>
-    <tr><td><code>rotate</code></td><td><code>degrees[,speed]</code></td></tr>
-    <tr><td><code>scale</code></td><td><code>x[,y]</code></td></tr>
-    <tr><td><code>img</code></td><td><code>path,width,height</code>, e.g. <code>&lt;img=iconimg.png,24,24&gt;&lt;/img&gt;</code></td></tr>
-    <tr><td><code>shader</code></td><td><code>name[,key=value]</code>: <code>wave</code>, <code>glitch</code>, <code>distort</code>, <code>chromatic</code>, or your own <code>name.frag</code> in <code>assets.shader_roots</code></td></tr>
-  </tbody>
-</table>
-<p>Named colors: red, green, blue, white, black, yellow, orange, cyan, magenta.</p>
+    <h3 id="tags">Supported tags</h3>
+    <table>
+      <thead><tr><th>Tag</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td><code>color</code></td><td>Name, <code>#RRGGBB</code>, <code>#RRGGBBAA</code> or 0 to 1 components; optional <code>,fill</code> or <code>,stroke</code></td></tr>
+        <tr><td><code>outlineColor</code>, <code>outlineThickness</code>, <code>blockOutline</code></td><td>Color; stroke width; block outline toggle</td></tr>
+        <tr><td><code>bold</code>, <code>italic</code></td><td>Strength (default 1)</td></tr>
+        <tr><td><code>size</code>, <code>font</code>, <code>pixelFont</code></td><td>Font size; font name; <code>true</code></td></tr>
+        <tr><td><code>opacity</code></td><td>0 to 1; optional <code>,fill</code> or <code>,stroke</code></td></tr>
+        <tr><td><code>backdrop</code>, <code>dropshadow</code></td><td><code>color[,x[,y[,blur]]]</code></td></tr>
+        <tr><td><code>rainbow</code></td><td><code>speed,saturation[,fill|stroke]</code></td></tr>
+        <tr><td><code>wave</code>, <code>shake</code>, <code>wavy</code>, <code>jingle</code>, <code>loop</code>, <code>worm</code></td><td><code>amplitude,frequency</code></td></tr>
+        <tr><td><code>tremble</code></td><td>Amplitude (default 2)</td></tr>
+        <tr><td><code>float</code></td><td><code>amplitude,frequency[,x|y]</code></td></tr>
+        <tr><td><code>rotate</code></td><td><code>degrees[,speed]</code></td></tr>
+        <tr><td><code>scale</code></td><td><code>x[,y]</code></td></tr>
+        <tr><td><code>img</code></td><td><code>path,width,height</code>, e.g. <code>&lt;img=iconimg.png,24,24&gt;&lt;/img&gt;</code></td></tr>
+        <tr><td><code>shader</code></td><td><code>name[,key=value]</code>: <code>wave</code>, <code>glitch</code>, <code>distort</code>, <code>pixelate</code>, <code>chromatic</code>, or custom <code>name.frag</code> in <code>assets.shader_roots</code></td></tr>
+      </tbody>
+    </table>
+    <p>named colors: red, green, blue, white, black, yellow, orange, cyan, magenta.</p>
 
-<h3 id="typewriter">Typewriter reveal</h3>
-<pre><code class="language-lua">label:play("typewriter", {
-    speed = 0.05,                                  -- seconds per step
+    <h3 id="typewriter">Typewriter reveal</h3>
+    <pre><code class="language-lua">label:play("typewriter", {
+    speed = 0.05,
     onCharacter = function(glyph, index) end,
     onComplete = function() end,
 })</code></pre>
 
-<h2 id="localization">Localization</h2>
-<p>Keep one catalog per game. Each locale maps message IDs to UTF-8 strings. The built-in keys are <code>hello</code>, <code>play</code>, <code>resume</code>, <code>settings</code>, <code>language</code>, <code>back</code> and <code>quit</code>. Supply translations for your game’s own copy. Set the 2D showcase to <code>"fonts"</code> to see the scripts together.</p>
-<h3 id="language-switch">Change the language of a live label</h3>
-<pre><code class="language-lua">local strings = require("engine/localization").new {
+    <h2 id="localization">Localization</h2>
+    <p>keep one catalog per project. each locale maps message IDs to UTF-8 strings. 7 starter UI keys (<code>hello</code>, <code>play</code>, <code>resume</code>, <code>settings</code>, <code>language</code>, <code>back</code>, <code>quit</code>) ship across 16 locales. set <code>demo = "fonts"</code> in the 2D showcase to preview the scripts together.</p>
+    <h3 id="language-switch">Binding live labels</h3>
+    <pre><code class="language-lua">local strings = require("engine/localization").new {
     locale = "en", fallback = "en",
     messages = {
         en = { score = "Score &lt;color=cyan&gt;{points}&lt;/color&gt;" },
@@ -585,63 +642,67 @@ end
 function project.draw(program)
     project.label:draw()
 end</code></pre>
-<p><code>strings:t(key, values)</code> looks in the active catalog, then the fallback, then English, returning the key if absent. Variable values replace angle brackets with ‹ and › so names cannot insert markup. Put trusted markup in the catalog itself. Call <code>bind</code> again to change the points, or <code>unbind(label)</code> to stop updates. Use <code>strings:isRTL()</code> to mirror layout where needed.</p>
-<h3 id="locale-tags">Locale tags and font coverage</h3>
-<p>Use <code>require("engine/localization").languages</code> to populate a language picker. Each entry has an <code>id</code> and a native <code>name</code>. Pass the chosen ID to <code>setLocale</code> and save the preference in your game. Set a locale explicitly when system language detection is unavailable.</p>
-<table><thead><tr><th>Languages</th><th>Tags</th></tr></thead><tbody>
-<tr><td>English, French, German, Italian, Dutch, Polish, Russian</td><td>en, fr, de, it, nl, pl, ru</td></tr>
-<tr><td>Spanish (Spain and Latin America), Brazilian Portuguese</td><td>es-ES, es-419, pt-BR</td></tr>
-<tr><td>Indonesian, Korean, Japanese</td><td>id, ko, ja</td></tr>
-<tr><td>Simplified Chinese, Traditional Chinese, Arabic</td><td>zh-Hans, zh-Hant, ar</td></tr>
-</tbody></table>
-<p>Text loads Noto Sans CJK JP on demand. Shared Han glyphs default to Japanese forms. Check regional typography with your own fonts. The Arabic helper joins letters across style changes and removes diacritics by default. Its lightweight direction rules have limits for complex mixed-direction paragraphs. Test representative text at the actual display width.</p>
+    <p><code>strings:t(key, values)</code> checks the active locale, then fallback, then English, returning the key if missing. interpolated values escape angle brackets so player names cant inject markup. use <code>strings:isRTL()</code> to mirror layout for Arabic.</p>
 
-<h2 id="editor">Native editor</h2>
-<p>A visual editor for Wave UI that runs inside your app. Set <code>use_ui_editor = true</code> in <code>config.lua</code>, or set <code>demo = "editor"</code> in the 2D showcase.</p>
-<ul>
-  <li>Add Element, Text or Image from the toolbar. New items become children of the selection.</li>
-  <li>Drag in Layers to reparent. Ctrl-click selects several layers. During a move, pink guides align edges and centers to siblings and the parent. Hold Ctrl while dragging to bypass snapping.</li>
-  <li>Set Corner Radius in Design to round fills and outlines. The exported <code>corner_radius</code> uses logical units. The layout, child clipping and click area stay rectangular.</li>
-  <li>Preview sizes from 800×600 to 1920×1080, plus a 390×844 phone.</li>
-  <li>There is no autosave. <strong>Export Lua</strong> copies code to the clipboard; <strong>Import</strong> reads it back.</li>
-</ul>
-<table>
-  <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
-  <tbody>
-    <tr><td>Middle drag or H + drag</td><td>Pan</td></tr>
-    <tr><td>Wheel, Ctrl + wheel, Ctrl + 0</td><td>Scroll, zoom, fit</td></tr>
-    <tr><td>Ctrl + Z, Ctrl + Y</td><td>Undo, redo</td></tr>
-    <tr><td>Ctrl + C, X, V, D</td><td>Copy, cut, paste, duplicate</td></tr>
-    <tr><td>Ctrl + A, Delete, Esc</td><td>Select all, delete, clear</td></tr>
-    <tr><td>Q while transforming</td><td>Offset mode</td></tr>
-    <tr><td>Double-click text</td><td>Edit</td></tr>
-    <tr><td>F1 or ?</td><td>Show shortcuts</td></tr>
-  </tbody>
-</table>
-<p>Exported code returns a list of root elements. Save it in your project, require it from <code>start</code>, and draw each root.</p>
-<pre><code class="language-lua">local roots
+    <h3 id="locale-tags">Locale tags and font fallbacks</h3>
+    <p>read <code>require("engine/localization").languages</code> to populate a language picker.</p>
+    <table>
+      <thead><tr><th>Languages</th><th>Tags</th></tr></thead>
+      <tbody>
+        <tr><td>English, French, German, Italian, Dutch, Polish, Russian</td><td><code>en</code>, <code>fr</code>, <code>de</code>, <code>it</code>, <code>nl</code>, <code>pl</code>, <code>ru</code></td></tr>
+        <tr><td>Spanish (Spain &amp; Latin America), Brazilian Portuguese</td><td><code>es-ES</code>, <code>es-419</code>, <code>pt-BR</code></td></tr>
+        <tr><td>Indonesian, Korean, Japanese</td><td><code>id</code>, <code>ko</code>, <code>ja</code></td></tr>
+        <tr><td>Simplified Chinese, Traditional Chinese, Arabic</td><td><code>zh-Hans</code>, <code>zh-Hant</code>, <code>ar</code></td></tr>
+      </tbody>
+    </table>
+    <p>Text loads the bundled Noto Sans CJK JP face on demand and joins Arabic letters across markup style runs without needing HarfBuzz installed. test mixed-direction sentences at your actual box width since the built-in helper is lightweight rather than a full UBA implementation.</p>
+
+    <h2 id="editor">Visual UI editor</h2>
+    <p>set <code>use_ui_editor = true</code> in <code>config.lua</code> (or set <code>demo = "editor"</code> in the 2D showcase) to launch the interactive layout editor inside your app.</p>
+    <ul>
+      <li>add Element, Text or Image nodes from the toolbar. new nodes attach to the current selection (press Esc to add a root).</li>
+      <li>drag in Layers to reparent and Ctrl-click to multi-select. pink guides snap edges and centers to siblings and parent; hold Ctrl to bypass snapping.</li>
+      <li>edit Corner Radius, colors, fonts, alignment and image sources in the Design panel.</li>
+      <li>preview desktop sizes from 800x600 up to 1920x1080 plus a 390x844 phone frame.</li>
+      <li><strong>Export Lua</strong> copies clean Lua to your clipboard and <strong>Import</strong> reads it back. there is no autosave.</li>
+    </ul>
+    <table>
+      <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td>Middle drag or H + drag</td><td>Pan canvas</td></tr>
+        <tr><td>Wheel, Ctrl + wheel, Ctrl + 0</td><td>Scroll, zoom, fit view</td></tr>
+        <tr><td>Ctrl + Z, Ctrl + Y</td><td>Undo, redo</td></tr>
+        <tr><td>Ctrl + C, X, V, D</td><td>Copy, cut, paste, duplicate</td></tr>
+        <tr><td>Ctrl + A, Delete, Esc</td><td>Select all, delete, clear selection</td></tr>
+        <tr><td>Q while dragging</td><td>Edit offset instead of scale</td></tr>
+        <tr><td>Double-click text</td><td>Inline text edit</td></tr>
+        <tr><td>F1 or ?</td><td>Toggle shortcut list</td></tr>
+      </tbody>
+    </table>
+    <pre><code class="language-lua">local roots
 
 function project.start(program)
-    roots = require("projects/mygame/ui/title")   -- the saved export
+    roots = require("projects/mygame/ui/title")
 end
 
 function project.draw(program)
     for _, element in ipairs(roots) do element:draw() end
 end</code></pre>
-<p>Export keeps hierarchy, transforms and image, font and text styling. Add event handlers and advanced layout in your own code. Import runs Lua, so only import code you trust. The same functions are available as <code>require("engine/ui/editor").export()</code> and <code>.import(source)</code>.</p>
 
-<h2 id="rbx">RBX renderer and physics</h2>
-<p>Load <code>engine/graphics/rbx</code> for a Roblox-style API covering parts, cameras, materials, rigid bodies, raycasts and contacts. The module imports <code>.rbxl</code> and <code>.rbxlx</code> files. Check imported scenes against your target behavior. The implementation is independent of Roblox.</p>
+    <h2 id="rbx">RBX 3D renderer &amp; physics</h2>
+    <p>require <code>engine/graphics/rbx</code> when a project needs 3D. it provides a Roblox-style API for parts, cameras, lighting, materials, rigid bodies, raycasts, contacts and <code>.rbxl</code>/<code>.rbxlx</code> place import. 2D projects never pay any startup cost for it.</p>
 
-<h3 id="rbx-world">World and camera</h3>
-<p>A complete project: a floor, a falling ball and a fixed camera. Use the <a href="#first-project">config from your first project</a> with <code>id</code> and <code>identity</code> set to <code>mygame3d</code>.</p>
-<p class="file">projects/mygame3d/main.lua</p>
-<pre><code class="language-lua">local project = require("projects/mygame3d/config")
+    <h3 id="rbx-world">World &amp; camera</h3>
+    <p class="file">projects/mygame3d/main.lua</p>
+    <pre><code class="language-lua">local project = require("projects/mygame3d/config")
 
 function project.start(program)
     local rbx = require("engine/graphics/rbx")
-    local world = assert(rbx.new({ quality = "balanced",
-        simulate_physics = true, physics_rate = 120 }))
+    local world = assert(rbx.new({
+        quality = "balanced",
+        simulate_physics = true,
+        physics_rate = 60,
+    }))
     local V = rbx.Vector3
 
     local ground = world.Instance.new("Part", {
@@ -671,53 +732,50 @@ end
 
 return project</code></pre>
 
-<h3 id="rbx-options">Options</h3>
-<p><code>rbx.new(options)</code> returns <code>world</code>, or <code>nil</code> and an error. Unknown option names are rejected.</p>
-<table>
-  <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
-  <tbody>
-    <tr><td><code>quality</code></td><td><code>"balanced"</code></td><td><code>performance</code> (no MSAA, 1× filtering), <code>balanced</code> (2×, 2×), <code>quality</code> (4×, 4×). Fixed for the life of a world.</td></tr>
-    <tr><td><code>simulate_physics</code></td><td><code>false</code></td><td>Run the physics step</td></tr>
-    <tr><td><code>physics_rate</code></td><td>60</td><td>Fixed steps per second, 15 to 240</td></tr>
-    <tr><td><code>physics_budget_ms</code></td><td></td><td>Physics CPU cutoff; 0 disables it</td></tr>
-    <tr><td><code>fov_degrees</code></td><td>70</td><td>Camera field of view</td></tr>
-    <tr><td><code>map_path</code>, <code>asset_root</code></td><td></td><td>Place file and extra asset folder</td></tr>
-    <tr><td><code>async_loading</code></td><td><code>true</code></td><td>Load place files asynchronously</td></tr>
-    <tr><td><code>allow_remote_assets</code></td><td><code>false</code></td><td>Permit network downloads</td></tr>
-    <tr><td><code>materials</code>, <code>material_roots</code></td><td></td><td>Your material textures</td></tr>
-  </tbody>
-</table>
+    <h3 id="rbx-options">Constructor options</h3>
+    <p><code>rbx.new(options)</code> returns <code>world</code> or <code>nil, err</code>. unknown option keys are rejected.</p>
+    <table>
+      <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>quality</code></td><td><code>"balanced"</code></td><td><code>performance</code> (no MSAA, 1x filtering), <code>balanced</code> (2x, 2x), <code>quality</code> (4x, 4x)</td></tr>
+        <tr><td><code>simulate_physics</code></td><td><code>false</code></td><td>Enable rigid-body physics stepping</td></tr>
+        <tr><td><code>physics_rate</code></td><td>60</td><td>Fixed steps per second (15 to 240)</td></tr>
+        <tr><td><code>physics_budget_ms</code></td><td></td><td>Physics CPU cap per frame; 0 disables it</td></tr>
+        <tr><td><code>fov_degrees</code></td><td>70</td><td>Vertical field of view</td></tr>
+        <tr><td><code>map_path</code>, <code>asset_root</code></td><td></td><td>Place file path and extra asset folder</td></tr>
+        <tr><td><code>async_loading</code></td><td><code>true</code></td><td>Load place files cooperatively</td></tr>
+        <tr><td><code>allow_remote_assets</code></td><td><code>false</code></td><td>Permit network asset fetches</td></tr>
+        <tr><td><code>materials</code>, <code>material_roots</code></td><td></td><td>Custom material texture overrides and search folders</td></tr>
+      </tbody>
+    </table>
 
-<h3 id="rbx-physics">Physics and queries</h3>
-<ul>
-  <li>Parts are <strong>anchored by default</strong>. Set <code>Anchored = false</code> on moving bodies.</li>
-  <li><code>world:update(dt)</code> advances fixed steps. <code>RunService.FixedHeartbeat</code> fires once per step; <code>Stepped</code>, <code>PreSimulation</code> and <code>Heartbeat</code> once per update.</li>
-  <li>Shapes include <code>Block</code>, <code>Ball</code>, <code>Cylinder</code>, <code>Wedge</code> and <code>CornerWedge</code>. Friction, elasticity, sleeping and <code>BodyForce</code>/<code>BodyGyro</code> movers are supported.</li>
-  <li><code>world:get_physics_alpha()</code> gives the interpolation factor between steps for smooth visuals.</li>
-</ul>
-<p>These use <code>ball</code> and <code>ground</code> from the example above, inside <code>start</code>.</p>
-<pre><code class="language-lua">-- raycast down from the ball, ignoring itself
+    <h3 id="rbx-physics">Physics &amp; queries</h3>
+    <ul>
+      <li>parts are <strong>anchored by default</strong>. set <code>Anchored = false</code> for dynamic bodies.</li>
+      <li><code>world:update(dt)</code> steps fixed physics. connect deterministic controllers to <code>RunService.FixedHeartbeat</code> (fires once per physics substep), while <code>Stepped</code>, <code>PreSimulation</code> and <code>Heartbeat</code> fire once per render frame.</li>
+      <li>shapes include <code>Block</code>, <code>Ball</code>, <code>Cylinder</code>, <code>Wedge</code> and <code>CornerWedge</code> with friction, elasticity, sleeping and <code>BodyForce</code>/<code>BodyGyro</code> movers.</li>
+      <li>use <code>world:get_physics_alpha()</code> to interpolate visual rigs smoothly between physics steps.</li>
+    </ul>
+    <pre><code class="language-lua">-- raycast down from the ball, ignoring itself
 local params = rbx.RaycastParams.new()
 params.FilterType = rbx.Enum.RaycastFilterType.Exclude
 params.FilterDescendantsInstances = { ball }
 local hit = world.Workspace:Raycast(ball.Position, V.new(0, -20, 0), params)
 if hit then print(hit.Instance.Name, hit.Position, hit.Distance) end
 
--- contact events
+-- contact signal
 local connection = ball.Touched:Connect(function(other) print(other.Name) end)
 connection:Disconnect()</code></pre>
-<p>The touch helper adds filtering and cooldowns, so a resting contact does not retrigger:</p>
-<pre><code class="language-lua">local Touch = require("engine/graphics/rbx/controllers/touch")
+    <p>for debounced triggers, wrap contacts with the touch helper:</p>
+    <pre><code class="language-lua">local Touch = require("engine/graphics/rbx/controllers/touch")
 local trigger = Touch.connect(ground, {
     filter = function(other) return other == ball end,
     cooldown = 0.5,
     on_touch = function(other, part) print("landed") end,
-})
--- later: trigger:disconnect()</code></pre>
+})</code></pre>
 
-<h3 id="rbx-character">Characters and cameras</h3>
-<p>The character controller drives one unanchored part with forces, so contacts stay physical. To make the example above playable, replace its fixed camera and its <code>world</code> update stage with:</p>
-<pre><code class="language-lua">local Character = require("engine/graphics/rbx/controllers/character")
+    <h3 id="rbx-character">Characters &amp; follow cam</h3>
+    <pre><code class="language-lua">local Character = require("engine/graphics/rbx/controllers/character")
 local FollowCamera = require("engine/graphics/rbx/controllers/follow_camera")
 
 local body = world.Instance.new("Part", {
@@ -734,198 +792,174 @@ input_mgr.add_key_handler("jump", { pressed = function() character:queue_jump() 
 
 G.pipeline:register("update", "world", function(dt)
     local x, y = input_mgr.controller.get_active_direction_xy()
-    -- x is negated: set_input measures it toward the camera's left
     character:set_input(-x, -y, follow:get_yaw(), love.keyboard.isDown("lshift"))
     world:update(dt)
     follow:update(dt)
 end, { priority = 2, after = "INIT" })</code></pre>
-<p>For mouse orbit and wheel zoom, add an action <code>look = { keyboard = "mouse2" }</code>, toggle <code>set_look_active</code> in its handler, then each frame call <code>follow:add_mouse(input_mgr.mouse.consume_look_delta())</code> and <code>follow:zoom(input_mgr.mouse.consume_wheel())</code>. <code>follow:add_stick(x, y, dt)</code> takes a gamepad stick.</p>
+    <p>for mouse orbit and zoom, wire <code>follow:add_mouse(input_mgr.mouse.consume_look_delta())</code> and <code>follow:zoom(input_mgr.mouse.consume_wheel())</code> (plus <code>follow:add_stick(x, y, dt)</code> for controllers).</p>
 
-<h3 id="rbx-places">Places and materials</h3>
-<pre><code class="language-lua">local world = assert(rbx.new({
+    <h3 id="rbx-places">Places &amp; materials</h3>
+    <pre><code class="language-lua">local world = assert(rbx.new({
     map_path = "projects/mygame/assets/level.rbxlx",
-    asset_root = "projects/mygame/assets/shared",   -- optional
+    asset_root = "projects/mygame/assets/shared",
     simulate_physics = true,
 }))</code></pre>
-<p>Assets resolve from a sidecar folder named after the place file (<code>level.rbxlx.assets/</code>) and from <code>asset_root</code>. Remote downloads are off. Missing textures leave untextured materials, and unreadable collision meshes fall back to boxes with a warning. Ship only places and assets you have permission to distribute.</p>
-<p>Prepare mesh and union collision after loading and before simulating. The engine uses stored collision data where available. Otherwise it generates approximate convex hulls and caches them in the save directory. Compound mass and inertia use box estimates.</p>
-<pre><code class="language-lua">require("engine/graphics/rbx/runtime/mesh_collision").prepare(world, world.Workspace)</code></pre>
-<p>Materials work without textures. To supply your own:</p>
-<pre><code class="language-lua">rbx.new({
+    <p>local assets resolve from the sidecar folder next to the place file (<code>level.rbxlx.assets/</code>) and from <code>asset_root</code>. prepare mesh and union collision after loading and before simulating:</p>
+    <pre><code class="language-lua">require("engine/graphics/rbx/runtime/mesh_collision").prepare(world, world.Workspace)</code></pre>
+    <p>supply custom PBR texture sets with <code>materials</code> and <code>material_roots</code> (each material folder may include <code>color.png</code>, <code>normal.png</code>, <code>roughness.png</code> and <code>metalness.png</code>):</p>
+    <pre><code class="language-lua">rbx.new({
     materials = {
         Concrete = { color = "projects/mygame/assets/grid.png", studs_per_tile = 8 },
         Neon = false,
     },
     material_roots = { "projects/mygame/assets/materials" },
 })</code></pre>
-<p>A material folder may hold <code>color.png</code>, <code>normal.png</code>, <code>roughness.png</code> and <code>metalness.png</code>. Textures do not change density, friction or elasticity.</p>
 
-<h2 id="build">Build and export</h2>
+    <h2 id="build">Build &amp; iOS packages</h2>
+    <p>package any standalone project (or showcase name from a sibling <code>../wave-showcases</code> folder) into a self-contained <code>.love</code> file. outputs go to <code>../dist/</code> by default.</p>
+    <pre><code class="language-sh">python tools/package_love.py showcase2d ../wave-projects/mygame</code></pre>
+    <div class="callout">
+      <span class="callout-title">Love2D Studio on iOS</span>
+      <p>Love2D Studio cant initialize git submodules when opening a repo. either drop the built <code>.love</code> file into iOS Files and import it, or clone the project's self-contained <code>wave-packed</code> branch in Working Copy (where <code>vendor/wave-engine</code> is committed directly with no submodule).</p>
+    </div>
 
-<h3 id="package">Package a .love file</h3>
-<p>The packager needs Python 3.9+ and Git. It reads the working copies of tracked files. Add the assets your game needs to Git before building. Outputs go to <code>../dist/</code> from a direct engine checkout. Set <code>--output-dir</code> to use another directory. Named showcases require a sibling <code>../wave-showcases</code> checkout.</p>
-<pre><code class="language-sh">python tools/package_love.py showcase2d ../my-standalone-game</code></pre>
-<p>To zip by hand, select the project in <code>conf.lua</code> and review the file list. The ZIP tool includes ignored files in any directory you give it.</p>
-<pre><code class="language-sh">python -m zipfile -c ../game.love main.lua conf.lua bootstrap.lua LICENSE engine projects
-love ../game.love</code></pre>
-<p>On Windows, a standalone executable is <code>love.exe</code> with the archive appended. Put <code>game.love</code> in a copy of the LÖVE folder, run this there, then ship <code>game.exe</code> with the DLLs and <code>license.txt</code>.</p>
-<pre><code class="language-powershell">cmd /c copy /b love.exe+game.love game.exe</code></pre>
-<p>On iOS, copy the <code>.love</code> file to Files and import it into Love2D Studio. Keep the engine's license and bundled dependency licenses with anything you distribute.</p>
-
-<h3 id="standalone">Standalone repository</h3>
-<p>Keep the game in its own repository and pin the engine at <code>vendor/wave-engine</code>. Clone with <code>--recurse-submodules --shallow-submodules</code>. A pin determines the exact version and files fetched.</p>
-<pre><code class="language-sh">git submodule add --depth 1 https://github.com/tangeloworks/wave-engine.git vendor/wave-engine
+    <h2 id="standalone">Standalone submodules</h2>
+    <p>keep your game in its own repo and pin wave-engine as a shallow submodule:</p>
+    <pre><code class="language-sh">git submodule add --depth 1 https://github.com/tangeloworks/wave-engine.git vendor/wave-engine
 git config -f .gitmodules submodule.vendor/wave-engine.shallow true
 git add .gitmodules vendor/wave-engine</code></pre>
-<p class="file">conf.lua</p>
-<pre><code class="language-lua">function love.conf(t)
-    t.version = "11.5"
-    t.identity = "my-standalone-game"
-    t.window.title = "My game"
-    t.window.width, t.window.height = 1280, 720
-    t.window.resizable = true
-    t.window.depth, t.window.stencil = 24, 8
-end</code></pre>
-<p class="file">main.lua</p>
-<pre><code class="language-lua">local wave = require("vendor/wave-engine/bootstrap")
+    <p>point <code>conf.lua</code> at <code>vendor/wave-engine/engine/runtime/window</code> and boot from <code>main.lua</code>:</p>
+    <pre><code class="language-lua">local wave = require("vendor/wave-engine/bootstrap")
 return wave.run({
     id = "my-game",
-    settings = { resolution = "1280x720", vsync = true },
     start = function(program) end,
     draw = function(program) end,
 })</code></pre>
-<p>Your paths stay relative to your own root. A project that uses the <code>projects/&lt;name&gt;/</code> layout can move over unchanged: have <code>conf.lua</code> set <code>_G.WAVE_PROJECT_NAME</code> and load its config, and call <code>wave.start("&lt;name&gt;")</code> from <code>main.lua</code>. Worker threads that require engine modules first run:</p>
-<pre><code class="language-lua">love.filesystem.load("vendor/wave-engine/engine/mount.lua")()("vendor/wave-engine/")</code></pre>
+    <p>worker threads that require engine modules should mount the submodule first:</p>
+    <pre><code class="language-lua">love.filesystem.load("vendor/wave-engine/engine/mount.lua")()("vendor/wave-engine/")</code></pre>
 
-<h3 id="switch">Nintendo Switch with LÖVE Potion</h3>
-<p>The experimental native 2D target fuses an official LÖVE Potion 3.0.2 runtime and a local game. Download the Switch ZIP from the <a href="https://github.com/lovebrew/lovepotion/releases/tag/3.0.2">release page</a>. Keep the archive zipped.</p>
-<p>The port supports native 2D projects. RBXL, desktop shaders and the editor require desktop APIs. Follow the <a href="lovepotion.md">console build guide</a> and check your game on hardware.</p>
+    <h2 id="switch">Nintendo Switch</h2>
+    <p>wave-engine ships a built-in <a href="https://github.com/lovebrew/lovepotion/releases/tag/3.0.2" target="_blank" rel="noopener">LÖVE Potion 3.0.2</a> compatibility layer (<code>engine/compat_lovepotion.lua</code>). that means both direct folder imports into <code>sdmc:/switch/lovepotion/game/</code> and dedicated fused <code>.nro</code> builds work without hitting missing desktop API errors like <code>getDPIScale</code>.</p>
+    <pre><code class="language-powershell">$runtime = "$HOME/Downloads/Nintendo.Switch-8c7140b.zip"
+python tools/package_lovepotion.py ../wave-projects/cardgame --runtime $runtime</code></pre>
+    <div class="callout warn">
+      <span class="callout-title">Important on Switch hardware</span>
+      <p>always open the Homebrew Menu in <strong>Title Takeover</strong> mode (hold R while launching a game). LÖVE Potion 3.0.2 rejects Applet Mode (Album). 2D projects run natively, while 3D RBX builds show a clear on-screen error message instead of crashing with "Unable to start software". read the full <a href="lovepotion.md">Switch build guide</a>.</p>
+    </div>
 
-<h2 id="troubleshooting">Troubleshooting</h2>
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <h3 id="t-project">The wrong project starts</h3>
+    <p>check <code>selected_project</code> in <code>conf.lua</code>. the folder needs a <code>config.lua</code> whose <code>id</code> matches the folder name.</p>
+    <h3 id="t-saved">A changed default or window size has no effect</h3>
+    <p>saved values in <code>settings.cfg</code> override defaults. delete <code>settings.cfg</code> from your save folder or set <code>no_save_mode = true</code> while testing.</p>
+    <table>
+      <thead><tr><th>OS</th><th>Save directory</th></tr></thead>
+      <tbody>
+        <tr><td>Windows</td><td><code>%APPDATA%\LOVE\&lt;identity&gt;</code></td></tr>
+        <tr><td>macOS</td><td><code>~/Library/Application Support/LOVE/&lt;identity&gt;</code></td></tr>
+        <tr><td>Linux</td><td><code>~/.local/share/love/&lt;identity&gt;</code></td></tr>
+      </tbody>
+    </table>
+    <h3 id="t-blank">Nothing draws or clicks dont fire</h3>
+    <p>elements dont draw themselves: call <code>root:draw()</code> in <code>project.draw</code> or a draw stage. for click callbacks assigned after construction, set <code>mousecheck = true</code>.</p>
+    <h3 id="t-physics">3D parts stay frozen</h3>
+    <p>confirm <code>simulate_physics = true</code>, <code>Anchored = false</code> and that <code>world:update(dt)</code> runs every frame.</p>
+    <h3 id="t-console">No console logs on Windows</h3>
+    <p>run <code>lovec.exe .</code> from PowerShell instead of <code>love.exe</code>.</p>
 
-<h3 id="t-project">The wrong project starts</h3>
-<p>Check <code>selected_project</code> in <code>conf.lua</code>. The folder needs a <code>config.lua</code>, and its <code>id</code> must match the folder name. If the name is not found, the first project alphabetically starts.</p>
+    <h2 id="api">API index</h2>
+    <h3 id="api-engine">Engine &amp; program</h3>
+    <table>
+      <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#standalone"><code>wave.run(project)</code></a> / <code>wave.start(name)</code></td><td>Start a project table or <code>projects/&lt;name&gt;</code></td></tr>
+        <tr><td><a href="#callbacks"><code>start</code>, <code>update</code>, <code>draw</code>, <code>resize</code>, <code>quit</code></a></td><td>Project lifecycle callbacks</td></tr>
+        <tr><td><a href="#pipeline"><code>G.pipeline:register / remove / enable / disable</code></a></td><td>Ordered update and draw stages</td></tr>
+        <tr><td><code>program.resolution</code>, <code>program.frame_id</code></td><td>Current logical size and frame count</td></tr>
+        <tr><td><code>program:add_resize_listener(fn)</code></td><td>Window resize notifications</td></tr>
+        <tr><td><a href="#engine-settings"><code>CFG:getSetting(name)</code></a>, <code>program:add_setting_listener</code></td><td>Read, update and observe engine settings</td></tr>
+        <tr><td><a href="#custom-settings"><code>program:getCustomSetting</code>, <code>setCustomSetting</code></a></td><td>Project-defined preferences</td></tr>
+        <tr><td><a href="#saves"><code>program.data</code>, <code>program.profile</code>, <code>save_all</code></a></td><td>Persistent save tables</td></tr>
+        <tr><td><a href="#timers"><code>program:setPause(bool)</code></a></td><td>Pause timers and pausable systems</td></tr>
+      </tbody>
+    </table>
 
-<h3 id="t-setting">“is not an engine setting”</h3>
-<p><code>settings</code> only accepts <a href="#engine-settings">engine settings</a>. Move your own options to <a href="#custom-settings"><code>custom_settings</code></a>.</p>
+    <h3 id="api-input">Input</h3>
+    <table>
+      <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#actions"><code>input_mgr.define_action</code>, <code>add_key_handler</code></a></td><td>Bind actions and callbacks</td></tr>
+        <tr><td><a href="#movement"><code>input_mgr.controller.get_active_direction_xy</code>, <code>is_action_active</code></a></td><td>Poll movement and held actions</td></tr>
+        <tr><td><a href="#pointer"><code>input_mgr.mouse.set_look_active</code>, <code>consume_look_delta</code>, <code>consume_wheel</code></a></td><td>Mouse look capture and wheel</td></tr>
+        <tr><td><a href="#pointer"><code>input_mgr.add_observer</code>, <code>input_mgr.vibration.pulse</code></a></td><td>Focus/device observers and rumble</td></tr>
+        <tr><td><a href="#rebinding"><code>input_mgr.open_rebind_menu()</code></a></td><td>In-game rebind screen</td></tr>
+        <tr><td><a href="#text"><code>input_mgr.typing.make_element_editable</code></a></td><td>Editable text inputs</td></tr>
+      </tbody>
+    </table>
 
-<h3 id="t-saved">A changed default or window size has no effect</h3>
-<p>Saved values win. Delete <code>settings.cfg</code> in the save directory, or set <code>no_save_mode = true</code> while developing.</p>
-<table>
-  <thead><tr><th>System</th><th>Save directory</th></tr></thead>
-  <tbody>
-    <tr><td>Windows</td><td><code>%APPDATA%\LOVE\&lt;identity&gt;</code></td></tr>
-    <tr><td>macOS</td><td><code>~/Library/Application Support/LOVE/&lt;identity&gt;</code></td></tr>
-    <tr><td>Linux</td><td><code>~/.local/share/love/&lt;identity&gt;</code></td></tr>
-  </tbody>
-</table>
-<p>Fused executables omit the <code>LOVE</code> folder.</p>
+    <h3 id="api-ui">UI &amp; assets</h3>
+    <table>
+      <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#elements"><code>Element</code></a>: <code>add</code>, <code>remove</code>, <code>draw</code>, <code>find_by_name</code>, <code>get_screen_rect</code></td><td>UI nodes and layout trees</td></tr>
+        <tr><td><a href="#layout-helpers"><code>layout_list</code>, <code>layout_grid</code></a></td><td>List and grid arrangement</td></tr>
+        <tr><td><a href="#text"><code>Text</code></a>: <code>setText</code>, <code>getTextBounds</code>, <a href="#typewriter"><code>play</code></a></td><td>Rich text and animations</td></tr>
+        <tr><td><a href="#images"><code>Image</code></a>: <code>setFilter</code>, <code>setFlip</code>, <code>setImageRect</code>, <code>setFlipbook</code></td><td>Sprites and images</td></tr>
+        <tr><td><code>vec2(x, y)</code></td><td>2D vector helper</td></tr>
+        <tr><td><a href="#menus"><code>require("engine/ui/menu")</code></a> / <code>menu_navig</code></td><td>Menu panel and navigation logic</td></tr>
+        <tr><td><a href="#editor"><code>require("engine/ui/editor")</code></a></td><td>Export and import editor layouts</td></tr>
+        <tr><td><a href="#images"><code>require("engine/assets").new</code></a></td><td>Explicit asset lookup</td></tr>
+      </tbody>
+    </table>
 
-<h3 id="t-blank">Nothing is drawn</h3>
-<p>Elements do not draw themselves. Call <code>root:draw()</code> in <code>project.draw</code> or a draw stage, and check <code>visible</code>, size and <code>show_fill</code>.</p>
+    <h3 id="api-services">Services</h3>
+    <table>
+      <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#localization"><code>require("engine/localization").new</code></a></td><td>Catalogs, live bindings and 16 locales</td></tr>
+        <tr><td><a href="#audio"><code>audio:play / pause / resume / stop</code></a></td><td><code>music</code> and <code>sfx</code> channels</td></tr>
+        <tr><td><a href="#synth"><code>require("engine/services/synth")</code></a></td><td>Procedural sound effects</td></tr>
+        <tr><td><a href="#timers"><code>timers.after</code>, <code>timers.every</code></a></td><td>Delayed and repeating callbacks</td></tr>
+        <tr><td><a href="#shake"><code>require("engine/services/shake")</code></a></td><td>Camera shake presets</td></tr>
+        <tr><td><a href="#networking"><code>require("engine/networking")</code></a></td><td>Optional ENet host and client</td></tr>
+      </tbody>
+    </table>
 
-<h3 id="t-click">Clicks are ignored</h3>
-<p>Check the element's <a href="#elements">hit-testing setup</a> and whether another interactive element covers it.</p>
+    <h3 id="api-rbx">RBX 3D</h3>
+    <table>
+      <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#rbx-world"><code>rbx.new(options)</code></a></td><td>Create a 3D world</td></tr>
+        <tr><td><code>world.Workspace</code>, <code>world.Instance.new</code>, <code>world:update</code>, <code>world:draw</code>, <code>world:Destroy</code></td><td>Scene graph and frame loop</td></tr>
+        <tr><td><code>world.Lighting</code>, <code>world:GetService(name)</code></td><td>Services</td></tr>
+        <tr><td><code>Part</code>, <code>WedgePart</code>, <code>CornerWedgePart</code>, <code>MeshPart</code>, <code>Camera</code>, <code>Atmosphere</code>, <code>SurfaceAppearance</code>, <code>Decal</code>, <code>Texture</code>, <code>SpecialMesh</code>, <code>BodyForce</code>, <code>BodyGyro</code></td><td>3D instance classes</td></tr>
+        <tr><td><code>rbx.Vector3</code>, <code>CFrame</code>, <code>Color3</code>, <code>Enum</code>, <code>Ray</code>, <code>Region3</code>, <code>PhysicalProperties</code></td><td>Math and value types</td></tr>
+        <tr><td><a href="#rbx-physics"><code>Workspace:Raycast</code>, <code>RaycastParams</code></a>, <code>FindPartsInRegion3</code></td><td>Spatial queries</td></tr>
+        <tr><td><code>Camera:ViewportPointToRay(x, y)</code></td><td>Screen picking ray</td></tr>
+        <tr><td><a href="#rbx-physics"><code>Touched</code>, <code>TouchEnded</code>, <code>controllers/touch</code></a></td><td>Contacts and debounced triggers</td></tr>
+        <tr><td><a href="#rbx-character"><code>controllers/character</code></a> &amp; <code>controllers/follow_camera</code></td><td>Reusable character and orbit camera</td></tr>
+        <tr><td><a href="#rbx-places"><code>runtime/mesh_collision.prepare</code></a></td><td>Convex mesh/union collision builder</td></tr>
+      </tbody>
+    </table>
+    <p>full type definitions live in <code>engine/graphics/rbx/public_types.lua</code> and accepted options in <code>public_options.lua</code>.</p>
 
-<h3 id="t-assets">A font, image or icon is not found</h3>
-<p>Use a virtual path inside the project, or a name inside a declared root. The error lists the paths searched. Shared icons need <code>python tools/build_icons.py</code> once.</p>
+    <footer>Wave Engine 0.1.0 · <a href="https://github.com/tangeloworks/wave-engine/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/tangeloworks/wave-engine/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></footer>
+  </main>
 
-<h3 id="t-sound">A sound does not play</h3>
-<p>Check <a href="#audio">the audio folders and registered file name</a>, then check master and channel volumes.</p>
+  <aside class="page-toc" aria-label="On this page">
+    <p class="page-toc-title">On this page</p>
+    <ul id="on-this-page"></ul>
+  </aside>
+</div>
 
-<h3 id="t-physics">3D parts do not move</h3>
-<p>Check <code>simulate_physics</code> in your <a href="#rbx-options">world options</a>, then confirm the part is unanchored and <code>world:update(dt)</code> runs each frame.</p>
-
-<h3 id="t-option">“Unknown public RBX option”</h3>
-<p>Check the spelling against the <a href="#rbx-options">options</a>.</p>
-
-<h3 id="t-textures">A loaded place has missing textures or meshes</h3>
-<p>Check <a href="#rbx-places">the asset search paths</a>. Remote downloads require <code>allow_remote_assets = true</code>.</p>
-
-<h3 id="t-console">No error output on Windows</h3>
-<p>Run <code>lovec.exe .</code> from PowerShell instead of <code>love.exe</code>.</p>
-
-<h2 id="api">API index</h2>
-<h3 id="api-engine">Engine and program</h3>
-<table>
-  <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
-  <tbody>
-    <tr><td><a href="#standalone"><code>wave.run(project)</code></a></td><td>Start a project table</td></tr>
-    <tr><td><a href="#standalone"><code>wave.start(name)</code></a></td><td>Start <code>projects/&lt;name&gt;</code></td></tr>
-    <tr><td><a href="#callbacks"><code>start</code>, <code>update</code>, <code>draw</code>, <code>resize</code>, <code>quit</code></a></td><td>Project callbacks</td></tr>
-    <tr><td><a href="#pipeline"><code>G.pipeline:register / remove / enable / disable / is_enabled</code></a></td><td>Ordered stages</td></tr>
-    <tr><td><a href="#menus"><code>program.resolution</code>, <code>program.frame_id</code></a></td><td>Drawing size, frame counter</td></tr>
-    <tr><td><code>program:add_resize_listener(fn)</code>, <code>remove_resize_listener(fn)</code></td><td>Resize notifications</td></tr>
-    <tr><td><a href="#engine-settings"><code>CFG:getSetting(name)</code>, <code>program:add_setting_listener</code>, <code>remove_setting_listener</code></a></td><td>Engine settings</td></tr>
-    <tr><td><a href="#custom-settings"><code>program:getCustomSetting</code>, <code>setCustomSetting</code></a></td><td>Project settings</td></tr>
-    <tr><td><a href="#saves"><code>program.data</code>, <code>program.profile</code>, <code>save_data</code>, <code>save_profile</code>, <code>save_all</code></a></td><td>Persistence</td></tr>
-    <tr><td><a href="#timers"><code>program:setPause(bool)</code></a></td><td>Pause timers and pausable objects</td></tr>
-  </tbody>
-</table>
-
-<h3 id="api-input">Input</h3>
-<table>
-  <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
-  <tbody>
-    <tr><td><a href="#actions"><code>input_mgr.define_action</code>, <code>add_key_handler</code>, <code>remove_key_handler</code></a></td><td>Actions and handlers</td></tr>
-    <tr><td><a href="#movement"><code>input_mgr.controller.get_active_direction_xy</code>, <code>is_action_active</code></a></td><td>Held input</td></tr>
-    <tr><td><a href="#pointer"><code>input_mgr.mouse.set_look_active</code>, <code>consume_look_delta</code>, <code>consume_wheel</code></a></td><td>Mouse look and wheel</td></tr>
-    <tr><td><code>input_mgr.mouse.add_press_listener</code>, <code>add_wheel_listener</code></td><td>Raw mouse listeners</td></tr>
-    <tr><td><a href="#pointer"><code>input_mgr.add_observer</code>, <code>remove_observer</code>, <code>input_mgr.vibration.pulse</code></a></td><td>Events and rumble</td></tr>
-    <tr><td><a href="#rebinding"><code>input_mgr.open_rebind_menu()</code></a></td><td>Player rebinding</td></tr>
-    <tr><td><a href="#text"><code>input_mgr.typing.make_element_editable</code></a></td><td>Text entry</td></tr>
-  </tbody>
-</table>
-
-<h3 id="api-ui">UI and assets</h3>
-<table>
-  <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
-  <tbody>
-    <tr><td><a href="#elements"><code>Element</code></a>: <code>add</code>, <code>remove</code>, <code>draw</code>, <code>find_by_name</code>, <code>get_child_by_name</code>, <code>get_screen_rect</code></td><td>Boxes and hierarchy</td></tr>
-    <tr><td><a href="#layout-helpers"><code>layout_list</code>, <code>layout_grid</code></a></td><td>Arrange children</td></tr>
-    <tr><td><a href="#text"><code>Text</code></a>: <code>setText</code>, <code>getTextBounds</code>, <a href="#typewriter"><code>play</code></a></td><td>Text</td></tr>
-    <tr><td><a href="#images"><code>Image</code></a>: <code>setFilter</code>, <code>setFlip</code>, <code>setImageRect</code>, <code>setFlipbook</code></td><td>Images and sprite sheets</td></tr>
-    <tr><td><a href="#first-project"><code>vec2(x, y)</code></a></td><td>2D vector</td></tr>
-    <tr><td><a href="#menus"><code>require("engine/ui/menu")</code></a></td><td>Menu panel</td></tr>
-    <tr><td><a href="#menus"><code>require("engine/services/menu_navig")</code></a></td><td>Menu navigation only</td></tr>
-    <tr><td><a href="#editor"><code>require("engine/ui/editor")</code></a></td><td>Editor export and import</td></tr>
-    <tr><td><a href="#images"><code>require("engine/assets").new</code></a></td><td>Asset lookup</td></tr>
-  </tbody>
-</table>
-
-<h3 id="api-services">Services</h3>
-<table>
-  <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
-  <tbody>
-    <tr><td><a href="#localization"><code>require("engine/localization").new</code></a></td><td>Message catalogs, live text bindings and locale changes</td></tr>
-    <tr><td><a href="#audio"><code>audio:play / pause / resume / stop</code></a></td><td>Channels <code>music</code> and <code>sfx</code></td></tr>
-    <tr><td><a href="#synth"><code>require("engine/services/synth")</code></a></td><td>Generated effects</td></tr>
-    <tr><td><a href="#timers"><code>timers.after</code>, <code>timers.every</code></a></td><td>Delays and repeats</td></tr>
-    <tr><td><a href="#shake"><code>require("engine/services/shake")</code></a></td><td>Camera shake</td></tr>
-    <tr><td><a href="#networking"><code>require("engine/networking")</code></a></td><td>ENet host and join</td></tr>
-  </tbody>
-</table>
-
-<h3 id="api-rbx">RBX</h3>
-<table>
-  <thead><tr><th>Symbol</th><th>Purpose</th></tr></thead>
-  <tbody>
-    <tr><td><a href="#rbx-world"><code>rbx.new(options)</code></a></td><td>Create a world</td></tr>
-    <tr><td><a href="#rbx-world"><code>world.Workspace</code>, <code>world.Instance.new</code>, <code>world:update</code>, <code>world:draw</code>, <code>world:Destroy</code></a></td><td>Scene and frame</td></tr>
-    <tr><td><code>world.Lighting</code>, <code>world:GetService(name)</code></td><td>Services</td></tr>
-    <tr><td><code>Part</code>, <code>WedgePart</code>, <code>CornerWedgePart</code>, <code>MeshPart</code>, <code>Camera</code>, <code>Atmosphere</code>, <code>SurfaceAppearance</code>, <code>Decal</code>, <code>Texture</code>, <code>SpecialMesh</code>, <code>BlockMesh</code>, <code>CylinderMesh</code>, <code>BodyForce</code>, <code>BodyGyro</code></td><td>Instance classes</td></tr>
-    <tr><td><code>rbx.Vector3</code>, <code>CFrame</code>, <code>Color3</code>, <code>Enum</code>, <code>Ray</code>, <code>Region3</code>, <code>PhysicalProperties</code></td><td>Value types</td></tr>
-    <tr><td><a href="#rbx-physics"><code>Workspace:Raycast</code>, <code>RaycastParams</code></a>, <code>FindPartsInRegion3</code></td><td>Queries</td></tr>
-    <tr><td><code>Camera:ViewportPointToRay(x, y)</code></td><td>Picking ray</td></tr>
-    <tr><td><a href="#rbx-physics"><code>Touched</code>, <code>TouchEnded</code>, <code>controllers/touch</code></a></td><td>Contacts</td></tr>
-    <tr><td><a href="#rbx-character"><code>controllers/character</code></a>: <code>new</code>, <code>pre_simulation</code>, <code>set_input</code>, <code>queue_jump</code>, <code>is_grounded</code>, <code>teleport</code>, <code>destroy</code></td><td>Character movement</td></tr>
-    <tr><td><a href="#rbx-character"><code>controllers/follow_camera</code></a>: <code>new</code>, <code>set_target</code>, <code>add_mouse</code>, <code>add_stick</code>, <code>zoom</code>, <code>update</code>, <code>snap</code></td><td>Third-person camera</td></tr>
-    <tr><td><a href="#rbx-places"><code>runtime/mesh_collision.prepare</code></a></td><td>Mesh collision</td></tr>
-  </tbody>
-</table>
-<p>The complete type definitions are in <code>engine/graphics/rbx/public_types.lua</code> and the accepted options in <code>public_options.lua</code>.</p>
-
-<footer>Wave Engine 0.1.0 · <a href="https://github.com/tangeloworks/wave-engine/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/tangeloworks/wave-engine/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></footer>
-</main>
+<div id="search-modal" class="search-backdrop" hidden role="dialog" aria-modal="true" aria-label="Search documentation">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <input id="search" type="search" placeholder="Search guides, tags, RBX APIs..." aria-label="Search the documentation" autocomplete="off" spellcheck="false">
+      <button type="button" id="search-close" class="search-esc">Esc</button>
+    </div>
+    <ol id="results"></ol>
+  </div>
+</div>
 </body>
 </html>

@@ -1,52 +1,45 @@
-# Wave Engine on Nintendo Switch
+# wave-engine on Nintendo Switch
 
-Build experimental native 2D games for homebrew with
-[LÖVE Potion 3.0.2](https://github.com/lovebrew/lovepotion/releases/tag/3.0.2).
+you can run native 2D wave-engine projects on Nintendo Switch homebrew using [LÖVE Potion 3.0.2](https://github.com/lovebrew/lovepotion/releases/tag/3.0.2).
 
-## Build
+wave-engine includes a built-in compatibility layer (`engine/compat_lovepotion.lua`) that loads automatically whenever `love._console` is present. that means both ways of running a game on Switch work out of the box:
 
-Install Python 3.9+ and Git. Download `Nintendo.Switch-8c7140b.zip` from the
-release above and keep it zipped. Run these commands from the engine checkout
-in PowerShell.
+1. **dedicated fused `.nro` build** built with `tools/package_lovepotion.py`
+2. **direct game folder import** placed into `sdmc:/switch/lovepotion/game/` alongside the official LÖVE Potion NRO
+
+## building a dedicated .nro
+
+you need Python 3.9+, Git and the official `Nintendo.Switch-8c7140b.zip` archive from the [LÖVE Potion 3.0.2 release](https://github.com/lovebrew/lovepotion/releases/tag/3.0.2). keep that file zipped.
+
+run this from the `wave-engine` folder in PowerShell:
 
 ```powershell
 $runtime = "$HOME/Downloads/Nintendo.Switch-8c7140b.zip"
 python tools/package_lovepotion.py ../wave-projects/cardgame --runtime $runtime
 ```
 
-Replace the path with your game checkout. Its directory name must match the
-project ID in `projects/<name>/config.lua`. Include
-`projects/<name>/main.lua`. If you have a sibling `wave-showcases` checkout,
-pass `showcase2d` instead of a path to package that example.
+you can pass multiple projects in one command, or pass `showcase2d` / `showcase3d` if you have `../wave-showcases` next to `wave-engine`:
 
-The packager reads the working copies of Git-tracked files. Add the assets
-you want to include and run `python tools/build_icons.py` if the project
-uses shared icons. The packager takes engine files from the current engine
-checkout, so the game's engine submodule can be uninitialized.
+```powershell
+python tools/package_lovepotion.py showcase2d ../wave-projects/cardgame ../wave-projects/drbk --runtime $runtime
+```
 
-Builds go to `../dist/lovepotion/<name>.nro` for a direct engine checkout.
-Set `--output-dir` to use a different folder. The packager checks the
-runtime and appends the game with
-[LÖVEBrew's fusion format](https://lovebrew.org/getting-started/get-lovepotion).
-The resulting file retains the runtime's title and icon. Anyone with the
-build can read the game files.
+the packager reads tracked files from each project plus your current `wave-engine` checkout (so a project's submodule doesnt even need to be initialized). if a project uses shared icons, run `python tools/build_icons.py` once first.
 
-## Run on hardware
+output `.nro` files land in `../dist/lovepotion/<name>.nro`, or wherever you point `--output-dir`.
 
-Copy the `.nro` into its own folder under `sdmc:/switch/` and launch it
-from the Homebrew Menu. Check movement, input, audio, pause, resume, and
-save/load in handheld and docked modes. A successful build does not verify
-console rendering, audio or memory use.
+## running on your Switch
 
-## Porting constraints
+1. copy `<name>.nro` into its own folder on your SD card, like `sdmc:/switch/cardgame/cardgame.nro`
+2. open the Homebrew Menu using **Title Takeover** (hold **R** while launching any installed Switch game). do **not** launch from the Album (Applet Mode) because LÖVE Potion 3.0.2 rejects Applet Mode on startup
+3. launch your `.nro` from the Homebrew Menu
 
-- Use Lua 5.1. Avoid LuaJIT FFI, native desktop extensions and `goto`.
-- Use `platform.is_lovepotion` for alternatives to desktop-only features.
-  Provide gamepad or touch input for every action. The console supplies the
-  display size.
-- The [graphics bindings](https://github.com/lovebrew/lovepotion/blob/3.0.2/source/modules/graphics/wrap_graphics.cpp)
-  lack runtime GLSL, stencil tests and the RBX renderer's depth and instancing
-  APIs. Use native 2D drawing. Shader post-processing stays off.
-- The [audio API](https://github.com/lovebrew/lovepotion/blob/3.0.2/source/objects/source/wrap_source.cpp)
-  lacks pitch and OpenAL positioning. Sounds play at normal pitch and Wave
-  adjusts volume for distance. Give each game a distinct project identity.
+if anything fails during boot or gameplay, wave-engine shows a readable on-screen error screen instead of exiting back to Horizon or showing "Unable to start software". you can scroll long tracebacks with the D-pad or left stick, press **A** to save the log into `errors/`, and press **+** or **B** to exit cleanly.
+
+## what works and what doesnt
+
+- **Lua 5.1**: LÖVE Potion runs PUC Lua 5.1, not LuaJIT. avoid `ffi`, `bit` and `goto` in gameplay code. wave-engine's serializer already handles Lua 5.1 safely.
+- **2D projects**: native 2D rendering, `Element`/`Text`/`Image` UI, cached fonts, localization, audio channels and gamepad/touch input all work through the compat layer.
+- **3D RBX projects**: LÖVE Potion 3.0.2 does not expose runtime GLSL shaders, depth modes, stencil tests or custom 3D mesh instancing. if you package and launch a 3D RBX project on Switch, it will display a clear message explaining that 3D RBX needs desktop LÖVE instead of crashing silently.
+- **audio and display**: Switch owns the screen size (1280x720 handheld / 1920x1080 docked), so wave-engine matches the console framebuffer automatically. LÖVE Potion does not support pitch shifting or OpenAL 3D positioning, so sounds play at normal pitch with distance-based volume attenuation.
+- **input**: make sure every gameplay and menu action has a gamepad or touch binding since there is no desktop keyboard or mouse cursor.
