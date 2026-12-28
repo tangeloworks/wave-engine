@@ -34,7 +34,9 @@ output `.nro` files land in `../dist/lovepotion/<name>.nro`, or wherever you poi
 2. open the Homebrew Menu using **Title Takeover** (hold **R** while launching any installed Switch game). do **not** launch from the Album (Applet Mode) because LÖVE Potion 3.0.2 rejects Applet Mode on startup
 3. launch your `.nro` from the Homebrew Menu
 
-if anything fails during boot or gameplay, wave-engine shows a readable on-screen error screen instead of exiting back to Horizon or showing "Unable to start software". you can scroll long tracebacks with the D-pad or left stick, press **A** to save the log into `errors/`, and press **+** or **B** to exit cleanly.
+after the compatibility layer loads, Lua failures are saved in `errors/` under the game's save directory. scroll the error screen with the D-pad and press **+** or **B** to exit.
+
+if Horizon closes the software before the error screen or a log appears, try the untouched LÖVE Potion release first in Title Takeover mode. with an empty `game/` folder it should show LÖVE Potion's no-game screen. a failure there happens before wave-engine's Lua code can report it.
 
 ## what works and what doesnt
 

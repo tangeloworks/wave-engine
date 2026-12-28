@@ -14,6 +14,21 @@ local function install_errorhandler()
     local function console_errorhandler(msg)
         msg = tostring(msg)
         local trace = debug.traceback("", 2) or ""
+        local saved_path
+        local function save_error()
+            if saved_path or not love.filesystem then return end
+            local ok, path = pcall(function()
+                love.filesystem.createDirectory("errors")
+                local stamp = os.date and os.date("%Y%m%d_%H%M%S") or "latest"
+                local filename = "errors/wave_error_" .. stamp .. ".txt"
+                if love.filesystem.write(filename, msg .. "\n" .. trace) then
+                    return filename
+                end
+            end)
+            if ok then saved_path = path end
+        end
+        -- Preserve Lua startup failures even if graphics or font setup fails.
+        save_error()
 
         if love.audio then pcall(love.audio.stop) end
         if love.joystick then
@@ -69,18 +84,6 @@ local function install_errorhandler()
         local visible_lines = math.max(4, math.floor((sh - 96) / line_h))
         local scroll = 0
         local max_scroll = math.max(0, #wrapped - visible_lines)
-        local saved_path = nil
-
-        local function save_error()
-            if saved_path or not love.filesystem then return end
-            pcall(function()
-                love.filesystem.createDirectory("errors")
-                local stamp = os.date and os.date("%Y%m%d_%H%M%S") or "latest"
-                local filename = "errors/wave_error_" .. tostring(stamp) .. ".txt"
-                love.filesystem.write(filename, full_text)
-                saved_path = filename
-            end)
-        end
 
         local screens = (love.graphics.getScreens and love.graphics.getScreens()) or { "default" }
 
