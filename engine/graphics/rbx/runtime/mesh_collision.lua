@@ -59,8 +59,14 @@ local function decode(bytes)
     return ok and result or nil
 end
 
-local function read_cache(key)
-    local path = M.CACHE_DIRECTORY .. "/" .. sha(key):sub(1, 40) .. ".bin"
+local function read_cache(key, baked_directory)
+    local filename = sha(key):sub(1, 40) .. ".bin"
+    local path = M.CACHE_DIRECTORY .. "/" .. filename
+    if baked_directory then
+        local baked = baked_directory .. "/" .. filename
+        local hulls = love.filesystem.getInfo(baked, "file") and decode(love.filesystem.read(baked))
+        if hulls then return hulls, path end
+    end
     local bytes = love.filesystem.getInfo(path, "file") and love.filesystem.read(path)
     return bytes and decode(bytes) or nil, path
 end
@@ -140,6 +146,8 @@ end
 ---prepare collision for every MeshPart and union under `root`
 ---options.mode forces one fidelity for every part;
 ---options.ignore_authored cooks even where authored hulls exist
+---options.primitive_mode(node, primitive) can replace a primitive with a cooked mesh mode
+---options.baked_directory supplies packaged hulls keyed by mesh, scale, mode and cook version
 ---@return table rows one per prepared part, for reports and the overlay
 function M.prepare(world, root, options)
     options = options or {}
@@ -193,6 +201,12 @@ function M.prepare(world, root, options)
                     memory[key] = authored
                 end
             end
+            if authored and authored.primitive and options.primitive_mode then
+                local override = options.primitive_mode(node, authored.primitive)
+                if override then
+                    mode, row.mode, authored = override, override, nil
+                end
+            end
             if authored and authored.primitive then
                 row.representation = "authored primitive " .. tostring(authored.primitive)
             elseif authored and authored.handle then
@@ -215,7 +229,7 @@ function M.prepare(world, root, options)
                         "cook-v" .. Cook.VERSION }, "|")
                     local cached = memory[key]
                     if not cached then
-                        local cooked, path = read_cache(key)
+                        local cooked, path = read_cache(key, options.baked_directory)
                         local seconds = 0
                         if not cooked then
                             local started = love.timer.getTime()
