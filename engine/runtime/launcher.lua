@@ -459,12 +459,14 @@ local function configure_runtime(project, load_descriptor)
             and program:get_ratio_resolution() or vec2(draw_width, draw_height)
         program.resScaleFactor = (draw_width / 1920 + draw_height / 1080) / 2
 
-        if graphics_reset and program.canvas then
-            program:recreate_main_canvas()
-        elseif program:getSetting("ratio4by3").value then
-            local target = program:get_ratio_resolution()
-            if not program.canvas or program.canvas:getWidth() ~= target.x or program.canvas:getHeight() ~= target.y then
+        if not (platform and platform.has_canvases == false) then
+            if graphics_reset and program.canvas then
                 program:recreate_main_canvas()
+            elseif program:getSetting("ratio4by3").value then
+                local target = program:get_ratio_resolution()
+                if not program.canvas or program.canvas:getWidth() ~= target.x or program.canvas:getHeight() ~= target.y then
+                    program:recreate_main_canvas()
+                end
             end
         end
 

@@ -923,6 +923,13 @@ function Image:_drawTiled(size, d, dx, dy)
 end
 
 function Image:_drawChildrenWithCanvas(rect, size, ax, ay)
+    if platform and platform.has_canvases == false then
+        Element._push_clip_scissor(rect.position.x, rect.position.y, size.x, size.y)
+        local sorted = Element._get_sorted_children_cached(self)
+        for i = 1, #sorted do Element._draw_child(sorted[i], rect) end
+        Element._pop_clip_scissor()
+        return
+    end
     local w = math.max(1, math.floor(size.x + 0.5))
     local h = math.max(1, math.floor(size.y + 0.5))
     local canvas = rawget(self, "_canvas")

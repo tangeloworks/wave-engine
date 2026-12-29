@@ -17,6 +17,7 @@ end
 ---pass. LÖVE 11.5's getCanvas intentionally returns only the color Canvas
 ---when the target was created with temporary depth/stencil attachments
 function Surface.capture_render_target()
+    if platform and platform.has_canvases == false then return nil end
     return love.graphics.getCanvas()
 end
 
@@ -25,6 +26,7 @@ end
 ---silently drops those attachments in LÖVE 11.5 and makes later stencil/depth
 ---draws fail after an Element, Image, Text, or descriptor cache rebuild
 function Surface.restore_render_target(target)
+    if platform and platform.has_canvases == false then return end
     local graphics = love.graphics
     local presentation = G and G._presentation_target
     if presentation and presentation.canvas and target_contains_canvas(target, presentation.canvas) then
@@ -37,6 +39,9 @@ function Surface.restore_render_target(target)
 end
 
 function Surface.density()
+    if platform and platform.has_canvases == false then
+        return (love.graphics.getDPIScale and love.graphics.getDPIScale()) or 1
+    end
     local canvas = love.graphics.getCanvas()
     -- some LÖVE versions expose a render-target descriptor here, while 11.5
     -- returns the color Canvas even when temporary depth/stencil were used

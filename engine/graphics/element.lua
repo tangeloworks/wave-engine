@@ -499,6 +499,10 @@ local function _canvas_forced(rt, rotation)
 end
 
 function Element._choose_clip_mode(element, rt, child_count, force_canvas)
+    if platform and platform.has_canvases == false then
+        rawset(element, "_clip_static_frames", 0)
+        return "scissor"
+    end
     local mode = (rt and rt.clip_mode) or "auto"
     if mode == "canvas" then mode = "cached_canvas" end
     -- a screen-aligned scissor cannot represent a rotated viewport. Geometry

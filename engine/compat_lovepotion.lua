@@ -179,6 +179,16 @@ function compat.install()
         graphics.newText = graphics.newText or graphics.newTextBatch
         graphics.getShader = graphics.getShader or function() return nil end
         graphics.getStencilTest = graphics.getStencilTest or function() return "always", 0 end
+        graphics.setMeshCullMode = graphics.setMeshCullMode or noop
+        graphics.setColorMask = graphics.setColorMask or noop
+        if love._console == "Switch" then
+            -- LÖVE Potion 3.0.2 crashes Horizon OS inside deko3d when creating
+            -- offscreen Canvases (lovebrew/lovepotion#225). Raise a catchable
+            -- Lua error instead so console_errorhandler can display it cleanly.
+            graphics.newCanvas = function()
+                error("Offscreen canvases are disabled on Switch (LÖVE Potion 3.0.2 canvas crash)", 2)
+            end
+        end
         graphics.setShader = graphics.setShader or function(shader)
             if shader ~= nil then
                 error("LÖVE Potion does not support runtime GLSL shaders", 2)

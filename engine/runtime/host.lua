@@ -215,6 +215,10 @@ function Program:get_active_virtual_resolution()
 end
 
 function Program:recreate_main_canvas()
+    if platform and platform.has_canvases == false then
+        self.canvas = nil
+        return
+    end
     local target = self:get_active_virtual_resolution()
     local width = math.max(1, math.floor(((target and target.x) or self.base_resolution.x) + 0.5))
     local height = math.max(1, math.floor(((target and target.y) or self.base_resolution.y) + 0.5))

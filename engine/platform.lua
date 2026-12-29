@@ -35,6 +35,10 @@ platform.has_clipboard = not platform.is_lovepotion
 platform.has_shaders = not platform.is_lovepotion
     and love.graphics ~= nil and love.graphics.newShader ~= nil
 
+-- lovepotion 3.0.2 on Switch crashes Horizon OS in deko3d when creating an
+-- offscreen Canvas (lovebrew/lovepotion#225); draw directly to the framebuffer
+platform.has_canvases = not platform.is_lovepotion
+
 -- ffi-based networking (curl/wininet) is desktop-only, love-nx has ffi but
 -- interpreter-only luajit makes it slow and the system libs are absent
 platform.has_native_net = not platform.is_console and not platform.is_mobile

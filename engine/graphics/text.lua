@@ -1928,6 +1928,7 @@ function Text:layoutText()
 end
 
 function Text:createGlyphTexture(char, font, style)
+    if platform and platform.has_canvases == false then return nil end
     local pixelFont = self:getPixelFontSetting(style)
     local key = char ..
         tostring(font) ..
@@ -1984,6 +1985,7 @@ function Text:createGlyphTexture(char, font, style)
 end
 
 function Text:buildCanvases(renderScale)
+    if platform and platform.has_canvases == false then return end
     -- one protected state boundary per bake (never per glyph). Font loading
     -- can invoke the probe, and failed rasters must not leak a target/stack
     local getDepth = love.graphics.getStackDepth
@@ -3465,6 +3467,141 @@ function Text:_drawFastLabel(rect, rt, d, content_only)
     return true
 end
 
+-- Direct framebuffer text renderer for platforms without offscreen Canvas
+-- support (LÖVE Potion 3.0.2 Switch, where newCanvas crashes Horizon OS).
+function Text:_drawDirectNoCanvas(rect, rt, d, targetScale, margin, contentW, contentH, alignX, alignY, opacity, excerpt, content_only)
+    local rs = math.max(0.01, targetScale or 1)
+    self._renderScale = rs
+    self._renderDPI = Surface.density()
+    local padding = rawget(self, "_canvasPadding") or Text._computePadding(self)
+    local textBounds = rawget(self, "_textBounds") or { width = 0, height = 0 }
+    local drawW = (textBounds.width + padding * 2) * rs
+    local drawH = (textBounds.height + padding * 2) * rs
+    local offsetX = Surface.snap(rect.position.x + margin + (contentW - drawW) * alignX, self._renderDPI)
+    local offsetY = Surface.snap(rect.position.y + margin + (contentH - drawH) * alignY, self._renderDPI)
+    local rotation = (rt and rt.screen_rotation) or rect.rotation or 0
+
+    local prevScissor
+    if excerpt then
+        prevScissor = { love.graphics.getScissor() }
+        _setScissorPixels(rect.position.x + margin, rect.position.y + margin, contentW, contentH)
+    end
+
+    love.graphics.push()
+    if math.abs(rotation) >= 1e-6 then
+        local pivotX = offsetX + drawW * 0.5
+        local pivotY = offsetY + drawH * 0.5
+        love.graphics.translate(pivotX, pivotY)
+        love.graphics.rotate(rotation)
+        love.graphics.translate(-drawW * 0.5, -drawH * 0.5)
+    else
+        love.graphics.translate(offsetX, offsetY)
+    end
+
+    local y_base = padding
+    local lineGap = self._lineHeightForRender or self.lineHeight or DEFAULT_LINE_HEIGHT
+    local now = love.timer.getTime()
+    local origFont = love.graphics.getFont()
+
+    for _, line in ipairs(self._lines or {}) do
+        for _, glyph in ipairs(line.glyphs) do
+            if self:isGlyphVisible(glyph) then
+                local gx_base = padding + glyph.x
+                local gy_base = y_base + line.ascent - (glyph.ascent or 0)
+                glyph.screenX = Surface.snap(gx_base * rs, self._renderDPI)
+                glyph.screenY = Surface.snap(gy_base * rs, self._renderDPI)
+                local style = glyph.style
+
+                if glyph.isImage and glyph.imageTexture then
+                    local imgOpacity = (style.fillOpacity or 1) * opacity
+                    love.graphics.setColor(1, 1, 1, imgOpacity)
+                    local tex = glyph.imageTexture.texture
+                    local f = self:getPixelFontSetting(style) and "nearest" or "linear"
+                    tex:setFilter(f, f)
+                    local imgW = glyph.imageTexture.quad and style.image.quad.w or tex:getWidth()
+                    local imgH = glyph.imageTexture.quad and style.image.quad.h or tex:getHeight()
+                    love.graphics.push()
+                    love.graphics.translate(glyph.screenX, glyph.screenY - math.floor((glyph.baselineOffset or 0) * rs + 0.5))
+                    love.graphics.scale((glyph.width / math.max(1, imgW)) * rs, (glyph.height / math.max(1, imgH)) * rs)
+                    if glyph.imageTexture.quad then
+                        love.graphics.draw(tex, glyph.imageTexture.quad, 0, 0)
+                    else
+                        love.graphics.draw(tex, 0, 0)
+                    end
+                    love.graphics.pop()
+                elseif glyph.char and glyph.char ~= "" then
+                    local drawFont, printScale = self:_fontForRender(glyph.font, style)
+                    love.graphics.setFont(drawFont)
+                    rawset(self, "_rasterPrintScale", printScale or 1)
+
+                    local gx, gy = glyph.screenX + (glyph.hbXOffset or 0), glyph.screenY + (glyph.hbYOffset or 0)
+                    local rot, sx, sy = 0, style.stretchX or 1, style.stretchY or 1
+                    if style._isDynamic then
+                        local dx, dy, da, dsx, dsy = self:_computeGlyphTransform(glyph, now)
+                        gx, gy, rot, sx, sy = dx, dy, da or 0, sx * (dsx or 1), sy * (dsy or 1)
+                    end
+
+                    local fillColor = style.fillColor or self.textColor or { 1, 1, 1, 1 }
+                    local strokeColor = style.strokeColor or self.outlineColor or { 0, 0, 0, 1 }
+                    local outlineThickness = style.outlineThickness or self.outlineThickness or 0
+                    local fillOpacity = (style.fillOpacity or 1) * opacity
+                    local strokeOpacity = (style.strokeOpacity or 1) * opacity
+
+                    love.graphics.push()
+                    love.graphics.translate(gx, gy)
+                    if rot ~= 0 then love.graphics.rotate(rot) end
+                    if sx ~= 1 or sy ~= 1 then love.graphics.scale(sx, sy) end
+                    if style.italic and style.italicRad then love.graphics.shear(-math.tan(style.italicRad), 0) end
+
+                    if style.backdrop then
+                        local bd = style.backdrop
+                        love.graphics.setColor(bd.color[1], bd.color[2], bd.color[3], (bd.color[4] or 0.5) * strokeOpacity)
+                        local bx = math.floor(bd.offset[1] * rs + 0.5)
+                        local by = math.floor(bd.offset[2] * rs + 0.5)
+                        self:_printRaster(glyph.char, bx, by)
+                    end
+
+                    if outlineThickness > 0 then
+                        love.graphics.setColor(strokeColor[1], strokeColor[2], strokeColor[3], strokeOpacity)
+                        local cacheKey = tostring(math.floor(outlineThickness + 0.5)) .. (style.blockOutline and "_block" or "_round")
+                        self._outlineCache = self._outlineCache or {}
+                        local offsets = self._outlineCache[cacheKey]
+                        if not offsets then
+                            offsets = style.blockOutline and getBlockyOutlineOffsets(outlineThickness) or getCircularOutlineOffsets(outlineThickness)
+                            self._outlineCache[cacheKey] = offsets
+                        end
+                        for _, off in ipairs(offsets) do
+                            self:_printRaster(glyph.char, math.floor(off[1] * rs + 0.5), math.floor(off[2] * rs + 0.5))
+                        end
+                    end
+
+                    love.graphics.setColor(fillColor[1], fillColor[2], fillColor[3], fillOpacity)
+                    _print_char_fill_scaled(self, glyph.char, style, rs)
+                    love.graphics.pop()
+                end
+            end
+        end
+        y_base = y_base + line.height * lineGap
+    end
+
+    if origFont then love.graphics.setFont(origFont) end
+    love.graphics.pop()
+
+    if excerpt then
+        if prevScissor and prevScissor[1] ~= nil then
+            love.graphics.setScissor(prevScissor[1], prevScissor[2], prevScissor[3], prevScissor[4])
+        else
+            love.graphics.setScissor()
+        end
+    end
+
+    love.graphics.setColor(1, 1, 1, 1)
+    local ch = (rt and rt.children) or (d and d.children) or {}
+    for i = 1, content_only and 0 or #ch do
+        Element._draw_child(ch[i], rect)
+    end
+end
+
 function Text:draw(parentRect, content_only)
     local d = rawget(self, "__data")
     local rt = rawget(self, "__rt")
@@ -3630,6 +3767,9 @@ function Text:draw(parentRect, content_only)
     end
 
     local targetScale = renderScale
+    if platform and platform.has_canvases == false then
+        return Text._drawDirectNoCanvas(self, rect, rt, d, targetScale, margin, contentW, contentH, alignX, alignY, opacity, excerpt, content_only)
+    end
     local staticCanvas = rawget(self, "_staticCanvas")
     local selection = rawget(self, "_selection")
     local contentDirty = rawget(self, "_contentDirty")

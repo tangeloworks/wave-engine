@@ -273,6 +273,9 @@ local function drawing_frame_active()
 end
 
 local function apply_ratio4by3(val)
+    if platform and platform.has_canvases == false then
+        val = false
+    end
     if val then
         G.pipeline:enable('draw', 'ratioclear')
         G.pipeline:enable('draw', 'ratiofin')
