@@ -11223,9 +11223,10 @@ function RBX:_set_runtime_part_workspace_membership(part,active)
                 -- a newly published moving part already qualifies for an
                 -- independently owned chunk. retain that ownership through
                 -- departure/Destroy, including before its first drawn frame
-                self:_retain_dynamic_part_geometry(part)
-                if part._prepared_dynamic_geometry_while_stored==true then
+                if part._retained_dynamic_geometry then
                     self:_mark_runtime_part_transform_dirty(part)
+                else
+                    self:_retain_dynamic_part_geometry(part)
                 end
             elseif part._retained_dynamic_geometry or can_update_runtime_part_incrementally(self,part) then
                 self:_mark_runtime_part_transform_dirty(part)

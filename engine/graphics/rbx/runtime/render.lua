@@ -10680,7 +10680,8 @@ function RBX:_sync_instanced_mesh_light_partition_requirement(light_count, dirty
     local required =
         self.enable_local_lights ~= false
         and max_lights > 0
-        and math.max(0, tonumber(light_count) or 0) > max_lights
+        and (self.reserve_local_light_partitions == true
+            or math.max(0, tonumber(light_count) or 0) > max_lights)
     local previous_required =
         self._instanced_mesh_requires_light_partition
     local previous_size =
