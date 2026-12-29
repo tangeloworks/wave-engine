@@ -9,10 +9,14 @@ local C={}
 local abs,min,max,sqrt=math.abs,math.min,math.max,math.sqrt
 local EPS=1e-8
 
-local function supported(c) return c.kind=='block' or c.kind=='mesh' or c.kind=='ball' or c.convex~=nil or c.poly~=nil end
+local function supported(c)
+    return c.kind=='block' or c.kind=='mesh' or c.kind=='ball' or c.kind=='wedge'
+        or c.kind=='cylinder' or c.convex~=nil or c.poly~=nil
+end
 function C.supports_view(view)
     local kind=Shape.kind_of(view)
-    return kind=='block'or kind=='mesh'or kind=='ball'or kind=='convex_decomposition'
+    return kind=='block' or kind=='mesh' or kind=='ball' or kind=='wedge'
+        or kind=='convex_decomposition'
 end
 local function axis(c,i) return c['u'..i..'x'],c['u'..i..'y'],c['u'..i..'z'] end
 local function radius(c,x,y,z)
@@ -114,10 +118,11 @@ local function rotate(c,x,y,z)
 end
 local function projection(c,x,y,z)
     local center=c.cx*x+c.cy*y+c.cz*z
-    if not c.poly then local r=radius(c,x,y,z);return center-r,center+r end
+    local poly=c.poly or c.wedge
+    if not poly then local r=radius(c,x,y,z);return center-r,center+r end
     local lx,ly,lz=x*c.u0x+y*c.u0y+z*c.u0z,x*c.u1x+y*c.u1y+z*c.u1z,x*c.u2x+y*c.u2y+z*c.u2z
     local lo,hi=math.huge,-math.huge
-    for _,v in ipairs(c.poly.vertices)do local d=v[1]*lx+v[2]*ly+v[3]*lz;lo=min(lo,d);hi=max(hi,d)end
+    for _,v in ipairs(poly.vertices)do local d=v[1]*lx+v[2]*ly+v[3]*lz;lo=min(lo,d);hi=max(hi,d)end
     return lo+center,hi+center
 end
 local function poly_sweep(a,b,dx,dy,dz)
@@ -134,14 +139,15 @@ local function poly_sweep(a,b,dx,dy,dz)
         leave=min(leave,last);return enter<=leave
     end
     local function faces(c)
-        if c.poly then for _,p in ipairs(c.poly.planes)do if not test(rotate(c,p[1],p[2],p[3]))then return false end end
+        local poly=c.poly or c.wedge
+        if poly then for _,p in ipairs(poly.planes)do if not test(rotate(c,p[1],p[2],p[3]))then return false end end
         else for i=0,2 do if not test(axis(c,i))then return false end end end
         return true
     end
     if not faces(a)or not faces(b)then return end
     local function edges(c)
-        local out={}
-        if c.poly then for _,e in ipairs(c.poly.edges)do local p,q=c.poly.vertices[e[1]],c.poly.vertices[e[2]];out[#out+1]={rotate(c,q[1]-p[1],q[2]-p[2],q[3]-p[3])}end
+        local out={};local poly=c.poly or c.wedge
+        if poly then for _,e in ipairs(poly.edges)do local p,q=poly.vertices[e[1]],poly.vertices[e[2]];out[#out+1]={rotate(c,q[1]-p[1],q[2]-p[2],q[3]-p[3])}end
         else for i=0,2 do out[#out+1]={axis(c,i)}end end
         return out
     end
@@ -151,10 +157,11 @@ local function poly_sweep(a,b,dx,dy,dz)
     if enter>=-EPS and enter<1-EPS and leave>EPS then return max(0,enter),nx,ny,nz end
 end
 local function sphere_poly(s,b,dx,dy,dz)
+    local poly=b.poly or b.wedge
     local x,y,z=s.cx-b.cx,s.cy-b.cy,s.cz-b.cz
     local px,py,pz=x*b.u0x+y*b.u0y+z*b.u0z,x*b.u1x+y*b.u1y+z*b.u1z,x*b.u2x+y*b.u2y+z*b.u2z
     local vx,vy,vz=dx*b.u0x+dy*b.u0y+dz*b.u0z,dx*b.u1x+dy*b.u1y+dz*b.u1z,dx*b.u2x+dy*b.u2y+dz*b.u2z
-    local bounds=b.poly.bounds;local near,far=0,1
+    local bounds=poly.bounds;local near,far=0,1
     for i,p in ipairs{px,py,pz}do
         local speed=({vx,vy,vz})[i];local lo,hi=bounds[i]-s.radius,bounds[i+3]+s.radius
         if abs(speed)<1e-12 then if p<lo or p>hi then return end
@@ -164,21 +171,61 @@ local function sphere_poly(s,b,dx,dy,dz)
     -- conservative advancement of the exact finite-convex distance. a sphere
     -- reaches rounded edges/corners, rather than an expanded square bound
     for iteration=1,64 do
-        local d,nx,ny,nz=Convex.closest(b.poly,px+vx*time,py+vy*time,pz+vz*time)
+        local d,nx,ny,nz=Convex.closest(poly,px+vx*time,py+vy*time,pz+vz*time)
         local gap=d-s.radius
         if iteration==1 and gap< -EPS then return end
         if gap<=1e-8 then local wx,wy,wz=rotate(b,nx,ny,nz);return time,-wx,-wy,-wz end
         local approach=-(vx*nx+vy*ny+vz*nz);if approach<=1e-12 then return end
-        time=time+gap/approach;if time>=1-EPS then return end
+        local next_time=time+gap/approach
+        if iteration==1 and near>next_time then next_time=near end
+        time=next_time;if time>=1-EPS then return end
     end
-    error('Convex sphere sweep did not converge')
+    local d,nx,ny,nz=Convex.closest(poly,px+vx*time,py+vy*time,pz+vz*time)
+    if d-s.radius<=1e-5 then local wx,wy,wz=rotate(b,nx,ny,nz);return time,-wx,-wy,-wz end
+end
+local function sphere_cylinder(s,c,dx,dy,dz)
+    local x,y,z=s.cx-c.cx,s.cy-c.cy,s.cz-c.cz
+    local px,py,pz=x*c.u0x+y*c.u0y+z*c.u0z,x*c.u1x+y*c.u1y+z*c.u1z,x*c.u2x+y*c.u2y+z*c.u2z
+    local vx,vy,vz=dx*c.u0x+dy*c.u0y+dz*c.u0z,dx*c.u1x+dy*c.u1y+dz*c.u1z,dx*c.u2x+dy*c.u2y+dz*c.u2z
+    local h,cr,sr=c.hx,min(c.hy,c.hz),s.radius
+    local near,far=0,1
+    local lims={h+sr,cr+sr,cr+sr}
+    for i,p in ipairs{px,py,pz}do
+        local speed=({vx,vy,vz})[i];local lim=lims[i]
+        if abs(speed)<1e-12 then if p<-lim or p>lim then return end
+        else local a,b=(-lim-p)/speed,(lim-p)/speed;if a>b then a,b=b,a end;near=max(near,a);far=min(far,b);if near>far then return end end
+    end
+    local time=0
+    for iteration=1,64 do
+        local lx,ly,lz=px+vx*time,py+vy*time,pz+vz*time
+        local qx=max(-h,min(h,lx))
+        local rho=sqrt(ly*ly+lz*lz)
+        local qy,qz=ly,lz
+        if rho>cr then qy,qz=ly*cr/rho,lz*cr/rho end
+        local ex,ey,ez=lx-qx,ly-qy,lz-qz
+        local d=sqrt(ex*ex+ey*ey+ez*ez)
+        local gap=d-sr
+        if iteration==1 and gap< -EPS then return end
+        if d<=EPS then return end
+        local nx,ny,nz=ex/d,ey/d,ez/d
+        if gap<=1e-8 then local wx,wy,wz=rotate(c,nx,ny,nz);return time,-wx,-wy,-wz end
+        local approach=-(vx*nx+vy*ny+vz*nz);if approach<=1e-12 then return end
+        local next_time=time+gap/approach
+        if iteration==1 and near>next_time then next_time=near end
+        time=next_time;if time>=1-EPS then return end
+    end
 end
 local function piece(c,h)
     return {kind='convex_piece',poly=h,cx=c.cx,cy=c.cy,cz=c.cz,
         u0x=c.u0x,u0y=c.u0y,u0z=c.u0z,u1x=c.u1x,u1y=c.u1y,u1z=c.u1z,u2x=c.u2x,u2y=c.u2y,u2z=c.u2z}
 end
 local function primitives(a,b,dx,dy,dz)
-    if a.poly or b.poly then
+    if a.kind=='cylinder' or b.kind=='cylinder' then
+        if a.kind=='ball' then return sphere_cylinder(a,b,-dx,-dy,-dz) end
+        if b.kind=='ball' then local t,x,y,z=sphere_cylinder(b,a,dx,dy,dz);if t then return t,-x,-y,-z end;return end
+        return
+    end
+    if a.poly or b.poly or a.wedge or b.wedge then
         if a.kind=='ball'then return sphere_poly(a,b,-dx,-dy,-dz)end
         if b.kind=='ball'then local t,x,y,z=sphere_poly(b,a,dx,dy,dz);if t then return t,-x,-y,-z end;return end
         return poly_sweep(a,b,dx,dy,dz)
@@ -317,16 +364,52 @@ local function hit(world,a,b)
     if best<1 then return best,nx,ny,nz end
 end
 
+local function poly_thickness(c,poly,nx,ny,nz)
+    local lx=nx*c.u0x+ny*c.u0y+nz*c.u0z
+    local ly=nx*c.u1x+ny*c.u1y+nz*c.u1z
+    local lz=nx*c.u2x+ny*c.u2y+nz*c.u2z
+    local lo,hi=math.huge,-math.huge
+    for _,v in ipairs(poly.vertices)do
+        local d=v[1]*lx+v[2]*ly+v[3]*lz
+        if d<lo then lo=d end
+        if d>hi then hi=d end
+    end
+    return hi-lo
+end
+local function point_in_poly(c,poly,x,y,z)
+    local lx=x*c.u0x+y*c.u0y+z*c.u0z
+    local ly=x*c.u1x+y*c.u1y+z*c.u1z
+    local lz=x*c.u2x+y*c.u2y+z*c.u2z
+    for _,p in ipairs(poly.planes)do
+        if lx*p[1]+ly*p[2]+lz*p[3]-p[4]>EPS then return false end
+    end
+    return true
+end
 -- exact member sweeps replace the old compound-union AABB for supported
 -- geometry. a torso's half-depth must not be extended down to a sphere foot
 -- Unsupported candidate shapes retain the existing legacy fallback
-local function tunnel_or_deep(world,a,b,dx,dy,dz,nx,ny,nz)
+local function tunnel_or_deep(world,a,b,dx,dy,dz,nx,ny,nz,hit_poly)
     local travel=abs(dx*nx+dy*ny+dz*nz)
-    local thickness=b.kind=='ball' and 2*b.radius or 2*radius(b,nx,ny,nz)
+    local thickness
+    if b.kind=='ball' then thickness=2*b.radius
+    elseif hit_poly then thickness=poly_thickness(b,hit_poly,nx,ny,nz)
+    elseif b.kind=='cylinder' then
+        local lx=nx*b.u0x+ny*b.u0y+nz*b.u0z
+        local ly=nx*b.u1x+ny*b.u1y+nz*b.u1z
+        local lz=nx*b.u2x+ny*b.u2y+nz*b.u2z
+        thickness=2*(abs(lx)*b.hx+sqrt(ly*ly+lz*lz)*min(b.hy,b.hz))
+    else thickness=2*radius(b,nx,ny,nz) end
     if thickness<travel then return true end
     local x,y,z=a.cx+dx-b.cx,a.cy+dy-b.cy,a.cz+dz-b.cz
     local inside
     if b.kind=='ball' then inside=x*x+y*y+z*z<=b.radius*b.radius
+    elseif hit_poly then inside=point_in_poly(b,hit_poly,x,y,z)
+    elseif b.kind=='cylinder' then
+        local lx=x*b.u0x+y*b.u0y+z*b.u0z
+        local ly=x*b.u1x+y*b.u1y+z*b.u1z
+        local lz=x*b.u2x+y*b.u2y+z*b.u2z
+        local cr=min(b.hy,b.hz)
+        inside=abs(lx)<=b.hx and (ly*ly+lz*lz)<=cr*cr
     else inside=abs(x*b.u0x+y*b.u0y+z*b.u0z)<=b.hx
         and abs(x*b.u1x+y*b.u1y+z*b.u1z)<=b.hy
         and abs(x*b.u2x+y*b.u2y+z*b.u2z)<=b.hz end
@@ -341,9 +424,13 @@ local function tunnel_or_deep(world,a,b,dx,dy,dz,nx,ny,nz)
     return not endpoint_overlap
 end
 function C.static(world,body)
+    local all_ball=true
     for _,v in ipairs(body.parts) do
         local kind=Shape.kind_of(v)
-        if v.CanCollide~=false and kind~='block' and kind~='mesh' and kind~='ball' and kind~='convex_decomposition' then return false end
+        if v.CanCollide~=false then
+            if kind~='ball' then all_ball=false end
+            if kind~='block' and kind~='mesh' and kind~='ball' and kind~='wedge' and kind~='convex_decomposition' then return false end
+        end
     end
     local a=motion(world,body)
     if a.count==0 then return true end
@@ -355,15 +442,17 @@ function C.static(world,body)
         if prescribed and not prescribed.rotating then return end
         for _,v in ipairs(target.parts) do
             local kind=Shape.kind_of(v)
-            if v.CanCollide~=false and kind~='block' and kind~='mesh' and kind~='ball' and kind~='convex_decomposition' then fallback=true end
+            if v.CanCollide~=false and kind~='block' and kind~='mesh' and kind~='ball' and kind~='wedge' and kind~='convex_decomposition'
+                and not (all_ball and kind=='cylinder') then fallback=true end
         end
         local b=motion(world,target)
         for i=1,a.count do for j=1,b.count do
             local ca,cb=a.members[i],b.members[j]
             if allowed(world,ca.view,cb.view) then
-                local t,x,y,z=C.sweep(ca,cb,-a.dx,-a.dy,-a.dz)
+                local t,x,y,z,_,bi=C.sweep(ca,cb,-a.dx,-a.dy,-a.dz)
+                local hit_poly=(cb.convex and bi and cb.convex[bi]) or cb.wedge
                 if t and t<best and a.dx*x+a.dy*y+a.dz*z>EPS
-                    and tunnel_or_deep(world,ca,cb,a.dx,a.dy,a.dz,x,y,z) then best,nx,ny,nz=t,x,y,z end
+                    and tunnel_or_deep(world,ca,cb,a.dx,a.dy,a.dz,x,y,z,hit_poly) then best,nx,ny,nz=t,x,y,z end
             end
         end end
     end)

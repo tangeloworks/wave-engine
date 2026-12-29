@@ -25,7 +25,8 @@ function Wedge.geometry(view, hx, hy, hz)
             {0,hz*inv,-hy*inv,0}}
     end
     g = {hx=hx,hy=hy,hz=hz,corner=corner,vertices=vertices,planes=planes,
-        edges=corner and corner_edges or wedge_edges}
+        edges=corner and corner_edges or wedge_edges,
+        bounds={-hx,-hy,-hz,hx,hy,hz}}
     view._wedge_geometry = g
     return g
 end
